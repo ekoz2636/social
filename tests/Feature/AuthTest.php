@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\VerifyCsrfToken;
+use App\Models\User;
+use Tests\TestCase;
+
+class AuthTest extends TestCase
+{
+    public function testHomepage(): void
+    {
+        // not logged in
+        $response = $this->get('/');
+        $response->assertOk();
+
+        // logged in
+        /** @var User $user */
+        $user = User::factory()->make();
+        $userActing = $this->actingAs($user);
+        $response = $userActing->get('/');
+        $response->assertRedirect(url('/profile/view'));
+    }
+
+    public function testLogin(): void
+    {
+        $this->withoutMiddleware(VerifyCsrfToken::class);
+        $password = '000000';
+
+        /** @var User $user */
+        $user = User::factory()->create([
+            'password' => bcrypt($password),
+        ]);
+
+        $response = $this->post('/auth/authenticate', [
+            'email' => $user->email,
+            'password' => $password,
+        ]);
+
+        $response->assertRedirect('/profile/view');
+        $this->assertAuthenticatedAs($user);
+
+        $user->forceDelete();
+    }
+
+    public function testLogout(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $response = $this->get('/auth/logout');
+        $response->assertRedirect('/');
+        $this->assertGuest();
+        $user->forceDelete();
+    }
+}

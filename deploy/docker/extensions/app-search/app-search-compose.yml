@@ -1,0 +1,17 @@
+version: '3.2'
+
+services:
+  app-search:
+    build:
+      context: extensions/app-search/
+    volumes:
+      - ./extensions/app-search/config/app-search.yml:/usr/share/app-search/config/app-search.yml
+    environment:
+      JAVA_OPTS: -Xmx2g -Xms2g
+      APP_SEARCH_DEFAULT_PASSWORD: changeme
+    ports:
+      - 3002:3002
+    networks:
+      - elk
+    depends_on:
+      - elasticsearch

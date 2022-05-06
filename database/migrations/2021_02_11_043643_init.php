@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Database\Migrations\Migration;
+
+class Init extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->string('first_name');
+            $table->string('last_name');
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->string('avatar');
+            $table->date('date_of_birth')->nullable();
+            $table->text('about')->nullable();
+            $table->unsignedSmallInteger('visibility_mode');
+            $table->dateTime('deleted_at')->nullable();
+            $table->rememberToken();
+            $table->dateTime('created_at');
+            $table->dateTime('updated_at');
+        });
+
+        Schema::create('dialogs', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->unsignedBigInteger('owner_id');
+            $table->unsignedBigInteger('partner_id');
+            $table->unsignedBigInteger('partner_dialog_id')->nullable();
+            $table->dateTime('deleted_at')->nullable();
+            $table->dateTime('created_at');
+            $table->dateTime('updated_at');
+            $table->foreign('owner_id')
+                ->references('id')
+                ->on('users');
+            $table->foreign('partner_id')
+                ->references('id')
+                ->on('users');
+            $table->foreign('partner_dialog_id')
+                ->references('id')
+                ->on('dialogs')
+                ->onDelete('SET NULL');
+
+            $table->unique(['owner_id', 'partner_id']);
+        });
+
+        Schema::create('messages', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->unsignedBigInteger('dialog_id');
+            $table->unsignedBigInteger('owner_id');
+            $table->unsignedBigInteger('partner_id');
+            $table->boolean('type');
+            $table->longText('text');
+            $table->dateTime('read_at')->nullable();
+            $table->dateTime('deleted_at')->nullable();
+            $table->dateTime('created_at');
+            $table->dateTime('updated_at');
+            $table->foreign('owner_id')
+                ->references('id')
+                ->on('users');
+            $table->foreign('partner_id')
+                ->references('id')
+                ->on('users');
+            $table->foreign('dialog_id')
+                ->references('id')
+                ->on('dialogs');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('messages');
+        Schema::dropIfExists('dialogs');
+        Schema::dropIfExists('users');
+    }
+}

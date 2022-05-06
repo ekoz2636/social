@@ -1,0 +1,1 @@
+export const BIRTHDATE_FORMAT = 'YYYY-MM-DD';

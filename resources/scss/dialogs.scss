@@ -1,0 +1,64 @@
+@import "main";
+
+$dialog_input_bottom_margin: 11px;
+$dialogs_bottom_margin: 11px;
+$send_message_vertical_padding: 7px;
+$send_message_height: 35px;
+$send_message_width: 750px;
+
+.dialogs, .dialog {
+  margin-bottom: $dialogs_bottom_margin;
+}
+
+/** DIALOGS LIST **/
+.dialogs {
+  display: flex;
+  justify-content: space-between;
+}
+
+.dialog__message-image {
+  padding-right: 10px;
+
+  img {
+    width: 25px;
+    height: 25px;
+    -webkit-border-radius: 50%;
+    -moz-border-radius: 50%;
+    border-radius: 50%;
+  }
+}
+
+/** DIALOG **/
+.dialog {
+  display: flex;
+  justify-content: space-between;
+}
+
+.dialog__send-message-wrapper {
+  padding: $send_message_vertical_padding ($content_inner_width - $send_message_width) / 2;
+  border-top: 1px solid $border_second_gray;
+  z-index: 100;
+  width: $send_message_width;
+  height: inherit;
+  position: fixed;
+  bottom: 0;
+  background-color: #FFFFFF;
+}
+
+@media (max-width: $desktop_width) {
+  .dialog__send-message-wrapper {
+    padding: 7px 10px;
+    width: 620px;
+  }
+}
+
+@media (max-width: $tablet_width) {
+  .dialog__send-message-wrapper {
+    padding: 7px 0;
+    width: 100%;
+  }
+
+  .dialog__wrapper {
+    width: 100%;
+  }
+}

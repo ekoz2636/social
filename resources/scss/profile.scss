@@ -1,0 +1,138 @@
+@import "main";
+
+$margin_between_fields: 10px;
+
+/******** MAIN PROFILE ********/
+.profile__wrapper {
+  display: flex;
+}
+
+/******** EDIT PROFILE ********/
+.profile-edit {
+  display: flex;
+  width: $content_inner_width;
+}
+
+/******** SECTIONS ********/
+.section-fields {
+  width: 550px;
+}
+
+.section-fields__wrapper {
+  margin-top: 20px;
+  padding: 0 10px;
+
+  label {
+    color: $main_font_black;
+  }
+}
+
+.section-fields__group {
+  padding-bottom: 15px;
+  display: flex;
+
+  label {
+    width: 170px;
+    text-align: right;
+    padding: 8px 10px 0 0;
+  }
+}
+
+.section-fields__group_avatar img {
+  display: block;
+  clear: both;
+  margin-bottom: $margin_between_fields;
+  width: 200px;
+  height: 200px;
+  border: 1px solid $border_second_gray;
+}
+
+.form-date_inline {
+  display: inline-block;
+}
+
+.profile-edit__section {
+   width: 552px;
+   background-color: #FFFFFF;
+   border: 1px solid $border_second_gray;
+   margin-bottom: $margin_between_fields;
+ }
+
+.profile-edit__section-buttons {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 15px;
+}
+
+@media (max-width: $desktop_width) {
+  .profile-edit__section,
+  .section-fields {
+    width: 400px;
+  }
+  .section-fields__group label {
+    width: 100px;
+  }
+}
+
+@media (max-width: $tablet_width) {
+  .profile-edit {
+    flex-direction: column-reverse;
+    aside {
+      margin-bottom: 10px;
+      font-size: 16px;
+    }
+  }
+  .profile-edit__section,
+  .section-fields {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .section-header {
+    font-size: 20px;
+    font-weight: 600
+  }
+  .section-fields__wrapper {
+    padding: 0;
+  }
+  .section-fields__group {
+    justify-content: center;
+    label,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+@media (max-width: 400px) {
+  .section-fields__group {
+    flex-direction: column;
+    align-items: center;
+    label {
+      padding: 0;
+      margin: 0;
+      text-align: center;
+      width: 130px;
+    }
+  }
+}
+
+/******** SETTINGS ********/
+.profile-edit__additional {
+  margin: 30px 0 $margin_between_fields 0;
+  text-align: center;
+}
+
+.section-fields__group-value.password {
+  display: inline-block;
+  width: min-content;
+
+  input {
+    margin-bottom: 15px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+}

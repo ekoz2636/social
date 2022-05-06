@@ -1,0 +1,135 @@
+version: '3'
+services:
+  web:
+    container_name: social-nginx
+    image: nginx:stable
+    ports:
+      - 80:80
+      - 443:443
+    entrypoint: ./deploy/docker/nginx/entrypoint.sh
+    volumes:
+      - .:/social
+      - ./deploy/docker/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./deploy/docker/nginx/site.conf:/etc/nginx/conf.d/site.conf
+      - ./deploy/docker/nginx/hosts:/etc/hosts
+    working_dir: /social
+    networks:
+      - local
+    depends_on:
+      - app
+    restart:
+      always
+
+  app:
+    container_name: social-app
+    build: ./deploy/docker/app
+    image: php-fpm
+    ports:
+      - 8080:8080
+    volumes:
+      - .:/social
+      - ./deploy/docker/app/php.ini:/usr/local/etc/php/php.ini
+    environment:
+      XDEBUG_REMOTE_HOST: ${DOCKER_XDEBUG_REMOTE_HOST}
+    env_file:
+      - .env
+    networks:
+      - local
+    depends_on:
+      - db
+      - redis
+    restart:
+      always
+
+  db:
+    container_name: social-mysql
+    build: ./deploy/docker/mysql
+    ports:
+      - 3306:3306
+    volumes:
+      - mysql_data:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    env_file:
+      - .env
+    networks:
+      - local
+    restart:
+      always
+
+  redis:
+    container_name: social-redis
+    image: redis:latest
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - 6379:6379
+    networks:
+      - local
+    restart: always
+
+  rabbitmq:
+    container_name: social-rabbitmq
+    image: rabbitmq:management
+    ports:
+      - 5672:5672
+      - 15672:15672
+    networks:
+      - local
+
+  elasticsearch:
+    container_name: social-elasticsearch
+    build:
+      context: ./deploy/docker/elasticsearch/
+    volumes:
+      - ./deploy/docker/elasticsearch/config/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
+      - ./deploy/docker/elasticsearch:/usr/share/elasticsearch/data
+    ports:
+      - 9200:9200
+      - 9300:9300
+    environment:
+      ES_JAVA_OPTS: "-Xmx256m -Xms256m"
+      ELASTIC_PASSWORD: changeme
+      discovery.type: single-node
+    networks:
+      - local
+
+  logstash:
+    container_name: social-logstash
+    build:
+      context: ./deploy/docker/logstash/
+    volumes:
+      - ./deploy/docker/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./deploy/docker/logstash/pipeline:/usr/share/logstash/pipeline
+    ports:
+      - 5000:5000/tcp
+      - 5000:5000/udp
+      - 9600:9600
+    environment:
+      LS_JAVA_OPTS: "-Xmx256m -Xms256m"
+    networks:
+      - local
+    depends_on:
+      - elasticsearch
+
+  kibana:
+    container_name: social-kibana
+    build:
+      context: ./deploy/docker/kibana/
+    volumes:
+      - ./deploy/docker/kibana/config/kibana.yml:/usr/share/kibana/config/kibana.yml
+    ports:
+      - 5601:5601
+    networks:
+      - local
+    depends_on:
+      - elasticsearch
+
+networks:
+  local:
+
+volumes:
+  mysql_data:
+  elasticsearch:
