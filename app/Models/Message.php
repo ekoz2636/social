@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Traits\TimestampsFormat;
-use Elasticquent\ElasticquentTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,7 +27,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Message extends Model
 {
-    use ElasticquentTrait;
     use HasFactory;
     use SoftDeletes;
     use TimestampsFormat;
@@ -49,20 +47,6 @@ class Message extends Model
         'read_at',
     ];
 
-    protected $mappingProperties = [
-        'text' => [
-          'type' => 'text',
-          'analyzer' => 'standard',
-        ],
-        'dialog_id' => [
-            'type' => 'text',
-            'analyzer' => 'standard',
-        ],
-        self::CREATED_AT => [
-            'type' => 'date',
-        ],
-    ];
-
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
@@ -76,10 +60,5 @@ class Message extends Model
     public function dialog(): BelongsTo
     {
         return $this->belongsTo(Dialog::class, 'dialog_id');
-    }
-
-    public function getIndexDocumentData(): array
-    {
-        return array_intersect_key($this->toArray(), $this->getMappingProperties());
     }
 }

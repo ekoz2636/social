@@ -15,7 +15,7 @@ env-install:
 	@docker-compose restart web
 
 db-install:
-	@docker-compose exec app bash -c "php artisan migrate && php artisan db:seed && php artisan elasticsearch:createIndex 'App\Models\Message'"
+	@docker-compose exec app bash -c "php artisan migrate && php artisan db:seed && php artisan elasticsearch:createIndex"
 
 storage-link:
 	@docker-compose exec app bash -c "php artisan storage:link"

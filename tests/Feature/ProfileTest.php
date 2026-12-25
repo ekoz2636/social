@@ -38,6 +38,11 @@ class ProfileTest extends TestCase
         $response->assertViewIs('profile.index');
     }
 
+    public function testProfileNonNumericId(): void
+    {
+        $this->actingAs($this->user)->get('/profile/view?id=abc')->assertNotFound();
+    }
+
     public function testProfileDeleted(): void
     {
         $this->user->delete();

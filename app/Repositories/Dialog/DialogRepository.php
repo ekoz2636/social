@@ -62,6 +62,7 @@ class DialogRepository implements DialogRepositoryInterface
             ->limit(self::CHUNK_SIZE)
             ->offset($offset)
             ->orderByDesc(Dialog::UPDATED_AT)
+            ->orderByDesc('id')
             ->get();
     }
 

@@ -61,6 +61,14 @@ class User extends Model implements Authenticatable
         'remember_token',
     ];
 
+    /**
+     * PostgreSQL compares strings case-sensitively, so emails are stored in lower case.
+     */
+    public function setEmailAttribute(string $email): void
+    {
+        $this->attributes['email'] = \mb_strtolower($email);
+    }
+
     public function dialogs(): HasMany
     {
         return $this->hasMany(Dialog::class, 'owner_id');

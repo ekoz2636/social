@@ -45,6 +45,31 @@ class AuthTest extends TestCase
         $user->forceDelete();
     }
 
+    public function testLoginEmailIsCaseInsensitive(): void
+    {
+        $this->withoutMiddleware(VerifyCsrfToken::class);
+
+        /** @var User $user */
+        $user = User::factory()->create([
+            'email' => 'Test_Case_338823@Example.com',
+            'password' => bcrypt('000000'),
+        ]);
+
+        try {
+            $this->assertEquals('test_case_338823@example.com', $user->email);
+
+            $response = $this->post('/auth/authenticate', [
+                'email' => 'TEST_case_338823@example.COM',
+                'password' => '000000',
+            ]);
+
+            $response->assertRedirect('/profile/view');
+            $this->assertAuthenticatedAs($user);
+        } finally {
+            $user->forceDelete();
+        }
+    }
+
     public function testLogout(): void
     {
         /** @var User $user */

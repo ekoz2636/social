@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands\Elasticsearch;
 
-use Elasticquent\ElasticquentCollection;
-use Elasticquent\ElasticquentTrait;
+use App\Models\Message;
+use App\Services\Elasticsearch\MessageIndex;
 use Illuminate\Console\Command;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Collection;
 
 class CreateIndex extends Command
 {
@@ -16,63 +16,23 @@ class CreateIndex extends Command
      *
      * @var string
      */
-    protected $signature = 'elasticsearch:createIndex {model : Model name to create index}';
+    protected $signature = 'elasticsearch:createIndex';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Create Elasticsearch index for specific model.';
+    protected $description = 'Recreate the Elasticsearch index of messages and fill it from the database.';
 
-    /**
-     * Create a new command instance.
-     *
-     * @return void
-     */
-    public function __construct()
+    public function handle(MessageIndex $messageIndex): void
     {
-        parent::__construct();
-    }
+        $messageIndex->recreate();
 
-    public function handle(): void
-    {
-        $modelName = $this->argument('model');
-        $uses = class_uses($modelName);
-        if (!in_array(ElasticquentTrait::class, $uses)) {
-            $this->error("$modelName is not elasticquent model or does not exist.");
-            die;
-        }
+        Message::withTrashed()
+            ->select(MessageIndex::COLUMNS)
+            ->chunkById(1000, static fn (Collection $messages) => $messageIndex->add($messages));
 
-        /** @var ElasticquentTrait|Model $instance */
-        $instance = new $modelName();
-        try {
-            $instance::deleteIndex();
-            $this->info('Existed index has been deleted.');
-        } catch (\Throwable $exception) {}
-
-        $instance::createIndex();
-
-        $instance::putMapping();
-        $this->info("Mapping for $modelName created.");
-
-        $esParams = $instance->getBasicEsParams();
-        $mapping = $instance::getMapping();
-        $columnsToIndex = array_keys($mapping[$esParams['index']]['mappings'][$esParams['type']]['properties']);
-
-        $instance::withTrashed()
-            // the key is required: it becomes the document _id
-            ->select([$instance->getKeyName(), ...$columnsToIndex])
-            ->chunk(1000, function (ElasticquentCollection $chunk) {
-                $result = $chunk->addToIndex();
-                if (array_key_exists('errors', $result) && $result['errors'] !== false ) {
-                    $msg = $result['items'][0]['index']['error']['reason'] ?? 'There was an error while adding rows to index.';
-                    $info = print_r($result['items'][0]['index']['error'], true) ?? [];
-                    $this->error($msg);
-                    $this->info($info);
-                }
-            });
-
-        $this->info("Index for $modelName has been created!");
+        $this->info('Index of messages has been created!');
     }
 }

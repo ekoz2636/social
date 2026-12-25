@@ -9,8 +9,8 @@ use App\Jobs\MessageAddToIndex;
 use App\Jobs\MessagesDeleteFromIndex;
 use App\Models\Message;
 use App\Models\User;
+use App\Services\Elasticsearch\MessageIndex;
 use Carbon\Carbon;
-use Elasticquent\ElasticquentCollection;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -21,23 +21,8 @@ class MessageRepository implements MessageRepositoryInterface
 {
     private const CHUNK_SIZE = 20;
 
-    private function search(array $conditions, array $sort, int $offset): Collection
+    public function __construct(private readonly MessageIndex $messageIndex)
     {
-        $message = new Message();
-
-        $params = [
-            'index' => $message->getIndexName(),
-            'type'  => $message->getTypeName(),
-        ];
-
-        $params['body']['query']['bool']['must'] = $conditions;
-        $params['body']['sort'] = $sort;
-        $params['body']['from'] = $offset;
-        $params['body']['size'] = self::CHUNK_SIZE;
-
-        $result = $message->getElasticSearchClient()->search($params);
-
-        return (new Message())->hydrateElasticsearchResult($result);
     }
 
     public function searchInDialog(string $text, int $dialogId, int $offset, int $sortCode = SORT_DESC): Collection
@@ -45,16 +30,7 @@ class MessageRepository implements MessageRepositoryInterface
         /** @var User $user */
         $user = Auth::user();
 
-        $sort = $sortCode === SORT_DESC ? 'DESC' : 'ASC';
-        $searchResKeys = $this->search([
-            ['match' => ['text' => $text]],
-            ['match' => ['dialog_id' => $dialogId]],
-        ],
-            ['created_at' => $sort],
-            $offset
-        )->keyBy('id')
-        ->keys()
-        ->all();
+        $ids = $this->messageIndex->search($text, $dialogId, $offset, self::CHUNK_SIZE, $sortCode);
 
         return Message::query()
             ->select(['id', 'text', 'type', 'created_at', 'updated_at', 'read_at', 'owner_id', 'partner_id'])
@@ -71,9 +47,10 @@ class MessageRepository implements MessageRepositoryInterface
                     ])->withoutGlobalScope(SoftDeletingScope::class);
                 },
             ])
-            ->whereIn('id', $searchResKeys)
+            ->whereIn('id', $ids)
             ->where('owner_id', $user->id)
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
     }
 
@@ -102,6 +79,7 @@ class MessageRepository implements MessageRepositoryInterface
             ->limit(self::CHUNK_SIZE)
             ->offset($offset)
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
     }
 
@@ -113,10 +91,7 @@ class MessageRepository implements MessageRepositoryInterface
             ->whereIn('id', $ids)
             ->update(['deleted_at' => $now]);
 
-        /** @var ElasticquentCollection $messages */
-        $messages = Message::withTrashed()->whereIn('id', $ids)->get();
-
-        dispatch((new MessagesDeleteFromIndex($messages))
+        dispatch((new MessagesDeleteFromIndex($ids))
             ->onQueue('messagesDeleteFromIndex')
             ->afterCommit()
         );

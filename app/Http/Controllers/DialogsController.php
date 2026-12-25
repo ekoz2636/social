@@ -32,7 +32,7 @@ class DialogsController extends Controller
      */
     public function view(Request $request)
     {
-        $id = $request->get('id');
+        $id = (int) $request->get('id');
 
         /** @var User $user */
         $user = Auth::user();

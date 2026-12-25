@@ -7,10 +7,10 @@ namespace Tests\Feature;
 use App\Models\Dialog;
 use App\Models\Message;
 use App\Models\User;
-use Elasticquent\ElasticquentCollection;
-use Elasticsearch\Client;
-use Elasticsearch\Common\Exceptions\Missing404Exception;
-use Elasticsearch\Common\Exceptions\NoNodesAvailableException;
+use App\Services\Elasticsearch\MessageIndex;
+use Elastic\Elasticsearch\Client;
+use Elastic\Transport\Exception\NoNodeAvailableException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -67,8 +67,8 @@ class MessagesTest extends TestCase
             'deleted_at' => null,
         ]);
         try {
-            $this->message->addToIndex();
-        } catch (NoNodesAvailableException $exception) {}
+            $this->app->make(MessageIndex::class)->add([$this->message]);
+        } catch (NoNodeAvailableException $exception) {}
 
         $this->partnerMessage = Message::factory()->create([
             'dialog_id' => $this->partnerDialog->id,
@@ -79,21 +79,19 @@ class MessagesTest extends TestCase
             'deleted_at' => null,
         ]);
         try {
-            $this->partnerMessage->addToIndex();
-        } catch (NoNodesAvailableException $exception) {}
+            $this->app->make(MessageIndex::class)->add([$this->partnerMessage]);
+        } catch (NoNodeAvailableException $exception) {}
     }
 
     public function tearDown(): void
     {
         try {
-            $this->message->removeFromIndex();
-        } catch (NoNodesAvailableException $exception) {
-        } catch (Missing404Exception $exception) {}
+            $this->app->make(MessageIndex::class)->delete([$this->message->id]);
+        } catch (NoNodeAvailableException $exception) {}
         $this->message->forceDelete();
         try {
-            $this->partnerMessage->removeFromIndex();
-        } catch (NoNodesAvailableException $exception) {
-        } catch (Missing404Exception $exception) {}
+            $this->app->make(MessageIndex::class)->delete([$this->partnerMessage->id]);
+        } catch (NoNodeAvailableException $exception) {}
         $this->partnerMessage->forceDelete();
 
         $this->dialog->forceDelete();
@@ -107,8 +105,8 @@ class MessagesTest extends TestCase
     public function testSearchToolConnection(): void
     {
         /** @var Client $client */
-        $client = $this->message->getElasticSearchClient();
-        $this->assertTrue($client->ping());
+        $client = $this->app->make(Client::class);
+        $this->assertTrue($client->ping()->asBool());
     }
 
     /**
@@ -142,7 +140,7 @@ class MessagesTest extends TestCase
     public function testChunk(): void
     {
         $this->message->delete();
-        /** @var ElasticquentCollection $messages */
+        /** @var Collection $messages */
         $messages = Message::factory()->count(50)->create([
             'dialog_id' => $this->dialog->id,
             'owner_id' => $this->user->id,
@@ -180,6 +178,29 @@ class MessagesTest extends TestCase
         $this->assertEquals($secondPageIds, $secondChunkIds);
 
         DB::table((new Message())->getTable())->whereIn('id', $messages->keyBy('id')->keys()->all())->delete();
+    }
+
+    public function testChunkOrderIsStableForSameCreatedAt(): void
+    {
+        $messages = Message::factory()->count(30)->create([
+            'dialog_id' => $this->dialog->id,
+            'owner_id' => $this->user->id,
+            'partner_id' => $this->partner->id,
+            'created_at' => now()->addMinute(),
+            'deleted_at' => null,
+        ]);
+        $ids = $messages->pluck('id')->all();
+
+        try {
+            $response = $this->userActing->get("/api/messages/chunk?dialogId={$this->dialog->id}");
+            $response->assertOk();
+            $this->assertEquals(
+                \array_slice(\array_reverse($ids), 0, 20),
+                \array_column($response->json('data'), 'id')
+            );
+        } finally {
+            DB::table((new Message())->getTable())->whereIn('id', $ids)->delete();
+        }
     }
 
     /**

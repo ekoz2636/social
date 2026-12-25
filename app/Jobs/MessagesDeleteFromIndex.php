@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Exceptions\MessagesDeleteFromIndexException;
-use Elasticquent\ElasticquentCollection;
+use App\Services\Elasticsearch\MessageIndex;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -17,22 +16,23 @@ class MessagesDeleteFromIndex implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    private ElasticquentCollection $messages;
+    /** @var int[] */
+    private array $ids;
 
     public $tries = 5;
     public $backoff = 5;
 
-    public function __construct(ElasticquentCollection $messages)
+    /**
+     * @param int[] $ids
+     */
+    public function __construct(array $ids)
     {
-        $this->messages = $messages;
+        $this->ids = $ids;
     }
 
-    public function handle(): void
+    public function handle(MessageIndex $messageIndex): void
     {
-        $result = $this->messages->deleteFromIndex();
-        if (isset($result['errors']) && $result['errors'] !== false) {
-            throw new MessagesDeleteFromIndexException('Could not delete messages from index', 500);
-        }
+        $messageIndex->delete($this->ids);
     }
 
     public function failed(\Throwable $exception): void

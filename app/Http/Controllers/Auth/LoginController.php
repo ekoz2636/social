@@ -46,7 +46,10 @@ class LoginController extends Controller
      */
     public function authenticate(Request $request)
     {
-        $credentials = $request->only('email', 'password');
+        $credentials = [
+            'email' => \mb_strtolower((string) $request->string('email')),
+            'password' => (string) $request->string('password'),
+        ];
 
         if (Auth::attempt($credentials)) {
             return redirect($this->redirectTo);

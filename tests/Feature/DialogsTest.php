@@ -94,6 +94,11 @@ class DialogsTest extends TestCase
         $response->assertViewIs('dialog.view');
     }
 
+    public function testViewNonNumericId(): void
+    {
+        $this->userActing->get('/dialog?id=abc')->assertNotFound();
+    }
+
     public function testChunk(): void
     {
         $response = $this->userActing->get('/api/dialogs/chunk');

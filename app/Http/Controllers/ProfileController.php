@@ -24,7 +24,7 @@ class ProfileController extends Controller
         $id = $request->get('id');
         /** @var User $user */
         if ($id !== null) {
-            $user =  User::withTrashed()->findOrFail($id);
+            $user =  User::withTrashed()->findOrFail((int) $id);
         } else {
             $user = Auth::user();
         }

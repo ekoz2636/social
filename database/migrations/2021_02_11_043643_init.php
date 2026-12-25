@@ -45,7 +45,10 @@ class Init extends Migration
                 ->on('dialogs')
                 ->onDelete('SET NULL');
 
+            // PostgreSQL does not index foreign keys automatically (owner_id is covered by the unique index)
             $table->unique(['owner_id', 'partner_id']);
+            $table->index('partner_id');
+            $table->index('partner_dialog_id');
         });
 
         Schema::create('messages', function (Blueprint $table) {
@@ -68,6 +71,11 @@ class Init extends Migration
             $table->foreign('dialog_id')
                 ->references('id')
                 ->on('dialogs');
+
+            // PostgreSQL does not index foreign keys automatically
+            $table->index('dialog_id');
+            $table->index('owner_id');
+            $table->index('partner_id');
         });
     }
 

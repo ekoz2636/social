@@ -1,4 +1,4 @@
-Social: ubuntu, nginx, mysql8, php 8.5, elk, redis, laravel 13, git
+Social: ubuntu, nginx, postgres 19, php 8.5, elk, redis, laravel 13, git
 ===
 
 ### Installation

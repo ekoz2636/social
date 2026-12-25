@@ -59,6 +59,7 @@ class Dialog extends Model
     public function latestMessage(): hasOne
     {
         return $this->hasOne(Message::class, 'dialog_id')
-            ->orderByDesc('created_at');
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 }

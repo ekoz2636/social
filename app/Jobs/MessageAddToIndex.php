@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Exceptions\MessageAddToIndexException;
 use App\Models\Message;
+use App\Services\Elasticsearch\MessageIndex;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -18,13 +18,6 @@ class MessageAddToIndex implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    private const STATUS_CREATED = 'created';
-    private const STATUS_UPDATED = 'updated';
-    private const STATUSES_SUCCESS = [
-        self::STATUS_CREATED,
-        self::STATUS_UPDATED,
-    ];
-
     private Message $message;
     public $tries = 5;
     public $backoff = 5;
@@ -34,12 +27,9 @@ class MessageAddToIndex implements ShouldQueue, ShouldBeUnique
         $this->message = $message;
     }
 
-    public function handle(): void
+    public function handle(MessageIndex $messageIndex): void
     {
-        $result = $this->message->addToIndex();
-        if (!\in_array($result['result'], self::STATUSES_SUCCESS)) {
-            throw new MessageAddToIndexException('Could not add message to index', 500);
-        }
+        $messageIndex->add([$this->message]);
     }
 
     public function uniqueId(): string

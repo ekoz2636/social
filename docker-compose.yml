@@ -35,23 +35,29 @@ services:
     networks:
       - local
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
     restart:
       always
 
   db:
-    container_name: social-mysql
-    build: ./deploy/docker/mysql
+    container_name: social-postgres
+    image: postgres:19
     ports:
-      - 3307:3306
+      - 5433:5432
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${DB_DATABASE}
-      MYSQL_USER: ${DB_USERNAME}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     env_file:
       - .env
     networks:
@@ -84,13 +90,12 @@ services:
       context: ./deploy/docker/elasticsearch/
     volumes:
       - ./deploy/docker/elasticsearch/config/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
-      - ./deploy/docker/elasticsearch:/usr/share/elasticsearch/data
+      - elasticsearch:/usr/share/elasticsearch/data
     ports:
-      - 9200:9200
-      - 9300:9300
+      - 127.0.0.1:9200:9200
+      - 127.0.0.1:9300:9300
     environment:
-      ES_JAVA_OPTS: "-Xmx256m -Xms256m"
-      ELASTIC_PASSWORD: changeme
+      ES_JAVA_OPTS: "-Xmx512m -Xms512m"
       discovery.type: single-node
     networks:
       - local
@@ -103,9 +108,9 @@ services:
       - ./deploy/docker/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml
       - ./deploy/docker/logstash/pipeline:/usr/share/logstash/pipeline
     ports:
-      - 5000:5000/tcp
-      - 5000:5000/udp
-      - 9600:9600
+      - 127.0.0.1:5000:5000/tcp
+      - 127.0.0.1:5000:5000/udp
+      - 127.0.0.1:9600:9600
     environment:
       LS_JAVA_OPTS: "-Xmx256m -Xms256m"
     networks:
@@ -120,7 +125,7 @@ services:
     volumes:
       - ./deploy/docker/kibana/config/kibana.yml:/usr/share/kibana/config/kibana.yml
     ports:
-      - 5601:5601
+      - 127.0.0.1:5601:5601
     networks:
       - local
     depends_on:
@@ -133,5 +138,5 @@ networks:
         - subnet: 10.213.77.0/24
 
 volumes:
-  mysql_data:
+  postgres_data:
   elasticsearch:
