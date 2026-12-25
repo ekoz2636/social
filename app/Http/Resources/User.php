@@ -6,12 +6,15 @@ namespace App\Http\Resources;
 
 use App\Models\User as UserModel;
 use App\Utils\Email;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class User extends AbstractResource
 {
     /**
-     * {@inheritDoc}
+     * @param Request $request
+     *
+     * @return array<string, mixed>
      */
     public function toArray($request): array
     {

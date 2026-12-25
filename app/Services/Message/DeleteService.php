@@ -26,8 +26,12 @@ class DeleteService
         $this->dialogRepository = $dialogRepository;
     }
 
+    /**
+     * @param int[] $ids
+     */
     public function delete(array $ids): void
     {
+        /** @var list<int> $dialogIds */
         $dialogIds = Message::query()->whereIn('id', $ids)->groupBy('dialog_id')->pluck('dialog_id')->all();
         if (\count($dialogIds) === 0) {
             throw new NotFoundHttpException('Found no dialogs for presented messages');

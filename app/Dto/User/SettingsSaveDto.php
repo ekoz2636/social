@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto\User;
 
-use Illuminate\Http\Request;
+use App\Http\Requests\User\SettingsSaveRequest;
 
 class SettingsSaveDto
 {
@@ -18,9 +18,9 @@ class SettingsSaveDto
         $this->visibilityMode = $visibilityMode;
     }
 
-    public static function createFromRequest(Request $request): self
+    public static function createFromRequest(SettingsSaveRequest $request): self
     {
-        return new self($request->get('email'), (int) $request->get('visibilityMode'));
+        return new self($request->string('email')->toString(), $request->integer('visibilityMode'));
     }
 
     public function getEmail(): string

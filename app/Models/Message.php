@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Traits\TimestampsFormat;
+use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -17,16 +19,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $partner_id
  * @property bool $type
  * @property string $text
- * @property \DateTime $read_at
- * @property \DateTime $deleted_at
+ * @property Carbon|null $read_at
+ * @property Carbon|null $deleted_at
  * @property User $owner
  * @property User $partner
  * @property Dialog $dialog
- * @property \DateTime $created_at
- * @property \DateTime $updated_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
  */
 class Message extends Model
 {
+    /** @use HasFactory<MessageFactory> */
     use HasFactory;
     use SoftDeletes;
     use TimestampsFormat;
@@ -47,16 +50,25 @@ class Message extends Model
         'read_at',
     ];
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function partner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'partner_id');
     }
 
+    /**
+     * @return BelongsTo<Dialog, $this>
+     */
     public function dialog(): BelongsTo
     {
         return $this->belongsTo(Dialog::class, 'dialog_id');

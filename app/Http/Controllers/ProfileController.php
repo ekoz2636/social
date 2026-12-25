@@ -12,19 +12,22 @@ use App\Repositories\User\UserRepositoryInterface;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
+    /**
+     * @return Factory|View|Response
+     */
     public function index(Request $request)
     {
-        $id = $request->get('id');
-        /** @var User $user */
-        if ($id !== null) {
-            $user =  User::withTrashed()->findOrFail((int) $id);
+        if ($request->input('id') !== null) {
+            $user = User::withTrashed()->findOrFail($request->integer('id'));
         } else {
+            /** @var User $user */
             $user = Auth::user();
         }
 

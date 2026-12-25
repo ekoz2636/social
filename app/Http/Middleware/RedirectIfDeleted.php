@@ -9,17 +9,12 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
-/**
- * Class RedirectIfDeleted
- *
- * @property string $redirectTo
- * @property array $excludeRedirectUri
- */
 class RedirectIfDeleted
 {
-    private $redirectTo = '/profile/view';
+    private string $redirectTo = '/profile/view';
 
-    private $excludeRedirectUri = [
+    /** @var string[] */
+    private array $excludeRedirectUri = [
         '/profile/restore',
     ];
 

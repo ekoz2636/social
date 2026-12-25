@@ -15,13 +15,13 @@ class ElasticsearchServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Client::class, static fn(): Client => ClientBuilder::create()
-            ->setHosts(config('elasticsearch.hosts'))
-            ->setRetries(config('elasticsearch.retries'))
+            ->setHosts(config()->array('elasticsearch.hosts'))
+            ->setRetries(config()->integer('elasticsearch.retries'))
             ->build());
 
         $this->app->singleton(MessageIndex::class, static fn(Application $app): MessageIndex => new MessageIndex(
             $app->make(Client::class),
-            config('elasticsearch.indices.messages')
+            config()->string('elasticsearch.indices.messages')
         ));
     }
 }

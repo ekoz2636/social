@@ -16,6 +16,9 @@ class DeleteRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -24,8 +27,14 @@ class DeleteRequest extends FormRequest
         ];
     }
 
+    /**
+     * @return int[]
+     */
     public function getIds(): array
     {
-        return $this->post('ids');
+        /** @var array<int|string> $ids */
+        $ids = $this->post('ids');
+
+        return \array_map(intval(...), $ids);
     }
 }

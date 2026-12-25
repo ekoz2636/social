@@ -30,7 +30,7 @@ class LoginController extends Controller
     }
 
     /**
-     * @return Factory|View
+     * @return Factory|View|RedirectResponse|Redirector
      */
     public function index()
     {

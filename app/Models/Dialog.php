@@ -5,28 +5,32 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Traits\TimestampsFormat;
+use Database\Factories\DialogFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property int $owner_id
  * @property int $partner_id
- * @property int $partner_dialog_id
- * @property \DateTime $deleted_at
+ * @property int|null $partner_dialog_id
+ * @property Carbon|null $deleted_at
  * @property User $owner
  * @property User $partner
- * @property Message[] $messages
- * @property Message $latestMessage
- * @property \DateTime $created_at
- * @property \DateTime $updated_at
+ * @property Collection<int, Message> $messages
+ * @property Message|null $latestMessage
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
  */
 class Dialog extends Model
 {
+    /** @use HasFactory<DialogFactory> */
     use HasFactory;
     use SoftDeletes;
     use TimestampsFormat;
@@ -41,22 +45,34 @@ class Dialog extends Model
         self::UPDATED_AT,
     ];
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function partner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'partner_id');
     }
 
-    public function messages(): hasMany
+    /**
+     * @return HasMany<Message, $this>
+     */
+    public function messages(): HasMany
     {
         return $this->hasMany(Message::class, 'dialog_id');
     }
 
-    public function latestMessage(): hasOne
+    /**
+     * @return HasOne<Message, $this>
+     */
+    public function latestMessage(): HasOne
     {
         return $this->hasOne(Message::class, 'dialog_id')
             ->orderByDesc('created_at')

@@ -6,6 +6,8 @@ namespace App\Services\Elasticsearch;
 
 use App\Models\Message;
 use Elastic\Elasticsearch\Client;
+use Elastic\Elasticsearch\Response\Elasticsearch;
+use Http\Promise\Promise;
 
 class MessageIndex
 {
@@ -45,7 +47,7 @@ class MessageIndex
             $body[] = [
                 'text' => $message->text,
                 'dialog_id' => $message->dialog_id,
-                'created_at' => $message->created_at?->toJSON(),
+                'created_at' => $message->created_at->toJSON(),
             ];
         }
 
@@ -70,7 +72,8 @@ class MessageIndex
      */
     public function search(string $text, int $dialogId, int $offset, int $limit, int $sortCode = SORT_DESC): array
     {
-        $response = $this->client->search([
+        /** @var array{hits: array{hits: list<array{_id: string}>}} $response */
+        $response = $this->toArray($this->client->search([
             'index' => $this->name,
             'body' => [
                 'query' => [
@@ -84,18 +87,22 @@ class MessageIndex
                 'size' => $limit,
                 '_source' => false,
             ],
-        ])->asArray();
+        ]));
 
         return \array_map('intval', \array_column($response['hits']['hits'], '_id'));
     }
 
+    /**
+     * @param list<array<string, mixed>> $body
+     */
     private function bulk(array $body): void
     {
         if ($body === []) {
             return;
         }
 
-        $response = $this->client->bulk(['index' => $this->name, 'body' => $body])->asArray();
+        /** @var array{errors: bool, items: list<non-empty-array<string, array{error?: array{type: string, reason: string}}>>} $response */
+        $response = $this->toArray($this->client->bulk(['index' => $this->name, 'body' => $body]));
         if (!$response['errors']) {
             return;
         }
@@ -108,5 +115,17 @@ class MessageIndex
         }
 
         throw new \RuntimeException('Elasticsearch bulk request failed');
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function toArray(Elasticsearch | Promise $response): array
+    {
+        if (!$response instanceof Elasticsearch) {
+            throw new \LogicException('Asynchronous Elasticsearch client is not supported');
+        }
+
+        return $response->asArray();
     }
 }

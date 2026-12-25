@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Resources\Dialog as DialogResource;
 use App\Http\Resources\EmptyResource;
+use App\Http\Resources\User as UserResource;
 use App\Models\Dialog;
 use App\Models\User;
 use App\Repositories\Dialog\DialogRepositoryInterface;
@@ -28,12 +29,11 @@ class DialogsController extends BaseApiController
         /** @var User $user */
         $user = Auth::user();
 
-        $offset = (int) $request->get('offset', 0);
+        $offset = $request->integer('offset');
         $dialogs = $this->dialogRepository->chunk($user->id, $offset);
-        $dialog = $dialogs->first();
 
         return DialogResource::collection($dialogs)->additional([
-            'owner' => (new \App\Http\Resources\User($dialog->owner)),
+            'owner' => (new UserResource($user)),
         ]);
     }
 

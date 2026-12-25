@@ -6,11 +6,14 @@ namespace App\Http\Resources;
 
 use App\Helpers\User\Visibility;
 use App\Models\Dialog as DialogModel;
+use Illuminate\Http\Request;
 
 class Dialog extends AbstractResource
 {
     /**
-     * {@inheritDoc}
+     * @param Request $request
+     *
+     * @return array<string, mixed>
      */
     public function toArray($request): array
     {

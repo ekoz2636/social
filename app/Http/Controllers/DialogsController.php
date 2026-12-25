@@ -17,6 +17,9 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class DialogsController extends Controller
 {
+    /**
+     * @return Factory|View
+     */
     public function index()
     {
         $userResource = new UserResource(Auth::user());
@@ -32,7 +35,7 @@ class DialogsController extends Controller
      */
     public function view(Request $request)
     {
-        $id = (int) $request->get('id');
+        $id = $request->integer('id');
 
         /** @var User $user */
         $user = Auth::user();

@@ -116,7 +116,8 @@ class ProfileTest extends TestCase
         $response = $userActing->post('api/profile/edit/save', $data);
 
         $response->assertJsonFragment($data);
-        $dateOfBirth = Carbon::createFromFormat('Y-m-d', $this->user->date_of_birth);
+        $dateOfBirth = Carbon::createFromFormat('Y-m-d', (string) $this->user->date_of_birth);
+        $this->assertNotNull($dateOfBirth);
         $this->assertEquals($data['dayOfBirth'], $dateOfBirth->day);
         $this->assertEquals($data['monthOfBirth'], $dateOfBirth->month);
         $this->assertEquals($data['yearOfBirth'], $dateOfBirth->year);
@@ -268,6 +269,22 @@ class ProfileTest extends TestCase
         ];
         $response = $userActing->post('api/profile/settings/change-password', $wrongCurrentPasswordData);
         $response->assertSessionHasErrors(['password' => 'Current password is incorrect.']);
+    }
+
+    public function testChangePasswordNonStringValues(): void
+    {
+        $response = $this->actingAs($this->user)->postJson('api/profile/settings/change-password', [
+            'password' => 123456,
+            'new_password' => 1234567,
+            'new_password_confirmation' => 1234567,
+        ]);
+        $response->assertJsonValidationErrors(['password', 'new_password']);
+    }
+
+    public function testSettingsSaveWithoutEmail(): void
+    {
+        $response = $this->actingAs($this->user)->post('api/profile/settings/save', ['visibilityMode' => 0]);
+        $response->assertSessionHasErrors(['email']);
     }
 
     public function testSettingsSave(): void

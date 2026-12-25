@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\User;
 use App\Services\Elasticsearch\MessageIndex;
 use Elastic\Elasticsearch\Client;
+use Elastic\Elasticsearch\Response\Elasticsearch;
 use Elastic\Transport\Exception\NoNodeAvailableException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -110,7 +111,9 @@ class MessagesTest extends TestCase
     {
         /** @var Client $client */
         $client = $this->app->make(Client::class);
-        $this->assertTrue($client->ping()->asBool());
+        $response = $client->ping();
+        $this->assertInstanceOf(Elasticsearch::class, $response);
+        $this->assertTrue($response->asBool());
     }
 
     /**
@@ -144,7 +147,7 @@ class MessagesTest extends TestCase
     public function testChunk(): void
     {
         $this->message->delete();
-        /** @var Collection $messages */
+        /** @var Collection<int, Message> $messages */
         $messages = Message::factory()->count(50)->create([
             'dialog_id' => $this->dialog->id,
             'owner_id' => $this->user->id,
@@ -157,11 +160,11 @@ class MessagesTest extends TestCase
             "/api/messages/chunk?dialogId={$this->dialog->id}"
         );
         $responseFirstPage->assertOk();
-        $latestChunkIds = $messagesChunkIds->first()->all();
+        $latestChunkIds = $messagesChunkIds->firstOrFail()->all();
 
         /** @var Message $latestMessage */
         $latestMessage = $messages->sortByDesc('created_at')->first();
-        $firstPageIds = \array_column(\json_decode($responseFirstPage->getContent(), true)['data'], 'id');
+        $firstPageIds = $responseFirstPage->json('data.*.id');
         $this->assertEquals($firstPageIds, $latestChunkIds);
         $responseFirstPage->assertJsonStructure([
             'data',
@@ -177,11 +180,25 @@ class MessagesTest extends TestCase
             "/api/messages/chunk?dialogId={$this->dialog->id}&offset=20"
         );
         $responseSecondPage->assertOk();
-        $secondChunkIds = \array_values($messagesChunkIds->get(1)->all());
-        $secondPageIds = \array_column(\json_decode($responseSecondPage->getContent(), true)['data'], 'id');
+        $secondChunkIds = \array_values($messagesChunkIds->skip(1)->firstOrFail()->all());
+        $secondPageIds = $responseSecondPage->json('data.*.id');
         $this->assertEquals($secondPageIds, $secondChunkIds);
 
         DB::table(new Message()->getTable())->whereIn('id', $messages->keyBy('id')->keys()->all())->delete();
+    }
+
+    public function testEmptyChunk(): void
+    {
+        $response = $this->userActing->get("/api/messages/chunk?dialogId={$this->dialog->id}&offset=20");
+        $response->assertOk();
+        $response->assertJsonPath('data', []);
+        $response->assertJsonPath('partner.id', $this->partner->id);
+        $response->assertJsonPath('owner.id', $this->user->id);
+    }
+
+    public function testChunkOfAnotherUserDialog(): void
+    {
+        $this->userActing->get("/api/messages/chunk?dialogId={$this->partnerDialog->id}")->assertNotFound();
     }
 
     public function testChunkOrderIsStableForSameCreatedAt(): void
@@ -200,7 +217,7 @@ class MessagesTest extends TestCase
             $response->assertOk();
             $this->assertEquals(
                 \array_slice(\array_reverse($ids), 0, 20),
-                \array_column($response->json('data'), 'id')
+                $response->json('data.*.id')
             );
         } finally {
             DB::table(new Message()->getTable())->whereIn('id', $ids)->delete();
@@ -224,7 +241,7 @@ class MessagesTest extends TestCase
             ],
         ]);
 
-        $messageId = \json_decode($response->content(), true)['data']['id'];
+        $messageId = $response->json('data.id');
         /** @var Message $message */
         $message = Message::query()->findOrFail($messageId);
         $this->assertEquals($text, $message->text);

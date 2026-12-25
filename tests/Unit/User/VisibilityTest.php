@@ -7,7 +7,7 @@ namespace Tests\Unit\User;
 use App\Helpers\User\Avatar;
 use App\Helpers\User\Visibility;
 use App\Models\User;
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class VisibilityTest extends TestCase
@@ -69,7 +69,7 @@ class VisibilityTest extends TestCase
 
     public function testGetDeletedUser(): void
     {
-        $this->user->deleted_at = Carbon::now()->format(Carbon::DEFAULT_TO_STRING_FORMAT);
+        $this->user->deleted_at = Carbon::now();
 
         $visibility = new Visibility($this->user);
         $user = $visibility->getUser();

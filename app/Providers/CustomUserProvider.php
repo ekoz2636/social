@@ -7,20 +7,21 @@ namespace App\Providers;
 use Illuminate\Auth\EloquentUserProvider as OriginalEloquentUserProvider;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class CustomUserProvider extends OriginalEloquentUserProvider
 {
     /**
-     * Get a new query builder for the model instance.
+     * Get a new query builder for the model instance, including soft deleted ones.
      *
-     * @param  Model|null  $model
+     * @template TModel of Model
      *
-     * @return Builder
+     * @param TModel|null $model
+     *
+     * @return Builder<TModel>
      */
     protected function newModelQuery($model = null)
     {
-        return $model === null
-            ? ($this->createModel())::withTrashed()->newQuery()
-            : $model::withTrashed()->newQuery();
+        return parent::newModelQuery($model)->withoutGlobalScope(SoftDeletingScope::class);
     }
 }

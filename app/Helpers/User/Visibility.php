@@ -20,6 +20,9 @@ class Visibility
         $this->user = $user;
     }
 
+    /**
+     * @return array<int, string>
+     */
     public static function getVisibilityOptions(): array
     {
         return [
@@ -29,6 +32,9 @@ class Visibility
         ];
     }
 
+    /**
+     * @return array<int, array<int|string, string|null>>
+     */
     public static function getVisibilityRules(): array
     {
         return [
@@ -61,7 +67,7 @@ class Visibility
         for ($visMode = self::VISIBILITY_VISIBLE; $visMode > self::VISIBILITY_INVISIBLE; $visMode--) {
             if ($visMode > $this->user->visibility_mode) {
                 foreach (self::getVisibilityRules()[$visMode] as $field => $val) {
-                    $this->user->setAttribute($field, $val);
+                    $this->user->setAttribute((string) $field, $val);
                 }
             }
         }

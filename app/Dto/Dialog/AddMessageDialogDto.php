@@ -31,7 +31,12 @@ class AddMessageDialogDto
 
     public static function createFromPartnerDto(self $dto): self
     {
-        return new self($dto->getPartnerDialogId(), $dto->getDialogId(), $dto->getPartnerId(), $dto->getOwnerId());
+        $partnerDialogId = $dto->getPartnerDialogId();
+        if ($partnerDialogId === null) {
+            throw new \InvalidArgumentException('Partner dialog does not exist');
+        }
+
+        return new self($partnerDialogId, $dto->getDialogId(), $dto->getPartnerId(), $dto->getOwnerId());
     }
 
     public function getDialogId(): int

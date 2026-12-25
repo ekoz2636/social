@@ -18,11 +18,14 @@ class SettingsSaveRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
             'visibilityMode' => [Rule::in(\array_keys(Visibility::getVisibilityOptions()))],
-            'email' => ['email'],
+            'email' => ['required', 'email'],
         ];
     }
 }

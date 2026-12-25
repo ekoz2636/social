@@ -23,6 +23,9 @@ class MessageRepository implements MessageRepositoryInterface
 
     public function __construct(private readonly MessageIndex $messageIndex) {}
 
+    /**
+     * @return Collection<int, Message>
+     */
     public function searchInDialog(string $text, int $dialogId, int $offset, int $sortCode = SORT_DESC): Collection
     {
         /** @var User $user */
@@ -50,6 +53,9 @@ class MessageRepository implements MessageRepositoryInterface
             ->get();
     }
 
+    /**
+     * @return Collection<int, Message>
+     */
     public function chunk(int $dialogId, int $offset = 0): Collection
     {
         /** @var User $user */
@@ -77,6 +83,9 @@ class MessageRepository implements MessageRepositoryInterface
             ->get();
     }
 
+    /**
+     * @param int[] $ids
+     */
     public function massDelete(array $ids): void
     {
         $now = Carbon::now()->format(new Message()->getDateFormat());

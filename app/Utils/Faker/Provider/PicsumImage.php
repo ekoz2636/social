@@ -73,13 +73,13 @@ final class PicsumImage extends Base
      *
      * Requires curl, or allow_url_fopen to be on in php.ini.
      *
-     * @param null $dir
+     * @param string|null $dir
      * @param int  $width
      * @param int  $height
-     * @param null $category
+     * @param string|null $category
      * @param bool $fullPath
      * @param bool $randomize
-     * @param null $word
+     * @param string|null $word
      *
      * @return bool|RuntimeException|string
      *
@@ -95,7 +95,7 @@ final class PicsumImage extends Base
 
         // Generate a random filename. Use the server address so that a file
         // generated at the same time on a different server won't have a collision.
-        $name = md5(uniqid(empty($_SERVER['SERVER_ADDR']) ? '' : $_SERVER['SERVER_ADDR'], true));
+        $name = md5(uniqid(\is_string($_SERVER['SERVER_ADDR'] ?? null) ? $_SERVER['SERVER_ADDR'] : '', true));
         $filename = $name . '.jpg';
         $filepath = $dir . DIRECTORY_SEPARATOR . $filename;
 
@@ -118,10 +118,13 @@ final class PicsumImage extends Base
         return new RuntimeException('The image formatter downloads an image from a remote HTTP server. Therefore, it requires that PHP can request remote hosts, either via cURL or fopen()');
     }
 
-    private static function curlImage(string $filepath, string $url)
+    private static function curlImage(string $filepath, string $url): string | false
     {
         // use cURL
         $file = fopen($filepath, 'wb');
+        if ($file === false) {
+            throw new RuntimeException(\sprintf('Cannot open file "%s"', $filepath));
+        }
         $curl = curl_init($url);
         curl_setopt($curl, CURLOPT_FILE, $file);
         curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);

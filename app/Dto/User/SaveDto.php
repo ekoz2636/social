@@ -51,7 +51,7 @@ class SaveDto
             $request->getDayOfBirth(),
             $request->getMonthOfBirth(),
             $request->getYearOfBirth(),
-            $request->file('avatar')
+            $request->getAvatar()
         );
     }
 

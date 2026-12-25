@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\User as UserModel;
+use Illuminate\Http\Request;
 
 class Owner extends AbstractResource
 {
     /**
-     * {@inheritDoc}
+     * @param Request $request
+     *
+     * @return array<string, mixed>
      */
     public function toArray($request): array
     {

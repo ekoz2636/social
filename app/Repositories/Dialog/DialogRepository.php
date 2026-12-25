@@ -16,6 +16,9 @@ class DialogRepository implements DialogRepositoryInterface
 {
     private const CHUNK_SIZE = 20;
 
+    /**
+     * @return Collection<int, Dialog>
+     */
     public function chunk(int $ownerId, int $offset = 0): Collection
     {
         return Dialog::query()

@@ -33,7 +33,7 @@ class ProfileController extends BaseApiController
     {
         /** @var User $user */
         $user = Auth::user();
-        $user = DB::transaction(fn() => $userRepository->changePassword($user, $request->post('new_password')));
+        $user = DB::transaction(fn() => $userRepository->changePassword($user, $request->string('new_password')->toString()));
 
         return new UserResource($user);
     }

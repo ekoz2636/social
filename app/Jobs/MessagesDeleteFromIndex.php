@@ -22,8 +22,8 @@ class MessagesDeleteFromIndex implements ShouldQueue
     /** @var int[] */
     private array $ids;
 
-    public $tries = 5;
-    public $backoff = 5;
+    public int $tries = 5;
+    public int $backoff = 5;
 
     /**
      * @param int[] $ids

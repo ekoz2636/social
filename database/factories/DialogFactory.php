@@ -9,6 +9,9 @@ use App\Models\User;
 use App\Utils\Randomize;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
+/**
+ * @extends Factory<Dialog>
+ */
 class DialogFactory extends Factory
 {
     protected $model = Dialog::class;

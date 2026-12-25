@@ -190,6 +190,14 @@ class DialogsTest extends TestCase
         $secondPartner->forceDelete();
     }
 
+    public function testEmptyChunk(): void
+    {
+        $response = $this->userActing->get('/api/dialogs/chunk?offset=20');
+        $response->assertOk();
+        $response->assertJsonPath('data', []);
+        $response->assertJsonPath('owner.firstName', $this->user->first_name);
+    }
+
     public function testDialogDelete(): void
     {
         $response = $this->userActing->post('/api/dialogs/delete', ['id' => $this->dialog->id]);

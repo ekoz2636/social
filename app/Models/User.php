@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Helpers\User\Avatar;
 use App\Helpers\User\Visibility;
+use Database\Factories\UserFactory;
 use Illuminate\Auth\Authenticatable as AuthenticableTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -21,17 +23,18 @@ use Illuminate\Support\Facades\Auth;
  * @property string $last_name
  * @property string $email
  * @property string $avatar
- * @property string $date_of_birth
- * @property string $about
+ * @property string|null $date_of_birth
+ * @property string|null $about
  * @property int $visibility_mode
- * @property \DateTime $deleted_at
+ * @property Carbon|null $deleted_at
  * @property string $password
- * @property \DateTime|string $created_at
- * @property \DateTime|string $updated_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
  */
 class User extends Model implements Authenticatable
 {
     use AuthenticableTrait;
+    /** @use HasFactory<UserFactory> */
     use HasFactory;
     use Notifiable;
     use SoftDeletes;
@@ -39,7 +42,7 @@ class User extends Model implements Authenticatable
     /**
      * The attributes that are mass assignable.
      *
-     * @var array
+     * @var list<string>
      */
     protected $fillable = [
         'first_name',
@@ -55,7 +58,7 @@ class User extends Model implements Authenticatable
     /**
      * The attributes that should be hidden for arrays.
      *
-     * @var array
+     * @var list<string>
      */
     protected $hidden = [
         'remember_token',
@@ -69,11 +72,17 @@ class User extends Model implements Authenticatable
         $this->attributes['email'] = \mb_strtolower($email);
     }
 
+    /**
+     * @return HasMany<Dialog, $this>
+     */
     public function dialogs(): HasMany
     {
         return $this->hasMany(Dialog::class, 'owner_id');
     }
 
+    /**
+     * @return HasMany<Message, $this>
+     */
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class, 'owner_id');
@@ -88,9 +97,9 @@ class User extends Model implements Authenticatable
 
     public function isCurrent(): bool
     {
-        /** @var User $authUser */
+        /** @var User|null $authUser */
         $authUser = Auth::user();
-        if (!$authUser) {
+        if ($authUser === null) {
             return false;
         }
 

@@ -13,12 +13,13 @@ class DateOfBirth
         return 'Y-m-d';
     }
 
-    public static function getDate(int $day, int $month, $year): Carbon
+    public static function getDate(int $day, int $month, int $year): Carbon
     {
-        return Carbon::createSafe($year, $month, $day);
+        return Carbon::createSafe($year, $month, $day)
+            ?? throw new \InvalidArgumentException('Invalid date of birth');
     }
 
-    public static function getDateFormatted(int $day, int $month, $year): string
+    public static function getDateFormatted(int $day, int $month, int $year): string
     {
         return self::getDate($day, $month, $year)->format(self::getFormat());
     }

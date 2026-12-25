@@ -53,7 +53,12 @@ class UserRepository implements UserRepositoryInterface
 
     public function uploadAvatar(UploadedFile $avatar): string
     {
-        return Storage::url($avatar->storeAs(Avatar::getAvatarRelativePath(), $avatar->hashName()));
+        $path = $avatar->storeAs(Avatar::getAvatarRelativePath(), $avatar->hashName());
+        if ($path === false) {
+            throw new \RuntimeException('Failed to store the avatar');
+        }
+
+        return Storage::url($path);
     }
 
     public function deleteAvatar(User $user): void

@@ -18,7 +18,7 @@ class Deleted
         $deletedProfileText = self::getDeletedText($isCurrentUser);
 
         $pageContent = Cache::get($cacheKey);
-        if (!$pageContent) {
+        if (!\is_string($pageContent) || $pageContent === '') {
             $user->avatar = Avatar::getDeletedAvatar();
             $pageContent = view('profile.deleted', [
                 'user' => (new UserResource($user)),
@@ -32,7 +32,7 @@ class Deleted
         return $pageContent;
     }
 
-    public static function getDeletedText($isCurrentUser): string
+    public static function getDeletedText(bool $isCurrentUser): string
     {
         return ($isCurrentUser) ?
             'The page was deleted. You can restore it: ' :

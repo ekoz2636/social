@@ -21,6 +21,9 @@ class EditSaveRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $avatarMimes = \implode(',', Avatar::MIME_TYPES);
@@ -50,36 +53,38 @@ class EditSaveRequest extends FormRequest
 
     public function getFirstName(): string
     {
-        return $this->input('firstName');
+        return $this->string('firstName')->toString();
     }
 
     public function getLastName(): string
     {
-        return $this->input('lastName');
+        return $this->string('lastName')->toString();
     }
 
     public function getAbout(): ?string
     {
-        return $this->input('about');
+        return $this->input('about') !== null ? $this->string('about')->toString() : null;
     }
 
     public function getDayOfBirth(): ?int
     {
-        return $this->input('dayOfBirth') ? (int) $this->input('dayOfBirth') : null;
+        return $this->input('dayOfBirth') ? $this->integer('dayOfBirth') : null;
     }
 
     public function getMonthOfBirth(): ?int
     {
-        return $this->input('monthOfBirth') ? (int) $this->input('monthOfBirth') : null;
+        return $this->input('monthOfBirth') ? $this->integer('monthOfBirth') : null;
     }
 
     public function getYearOfBirth(): ?int
     {
-        return $this->input('yearOfBirth') ? (int) $this->input('yearOfBirth') : null;
+        return $this->input('yearOfBirth') ? $this->integer('yearOfBirth') : null;
     }
 
     public function getAvatar(): ?UploadedFile
     {
-        return $this->input('avatar');
+        $avatar = $this->file('avatar');
+
+        return $avatar instanceof UploadedFile ? $avatar : null;
     }
 }

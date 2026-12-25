@@ -43,7 +43,7 @@ class MessageSent implements ShouldBroadcast
         return new PrivateChannel("dialog.$this->dialogIdOne.$this->dialogIdTwo");
     }
 
-    public function broadcastAs()
+    public function broadcastAs(): string
     {
         return 'message-sent';
     }

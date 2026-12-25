@@ -16,6 +16,9 @@ class SearchRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -27,16 +30,16 @@ class SearchRequest extends FormRequest
 
     public function getDialogId(): int
     {
-        return (int) $this->get('dialogId');
+        return $this->integer('dialogId');
     }
 
     public function getText(): string
     {
-        return $this->get('text');
+        return $this->string('text')->toString();
     }
 
     public function getOffset(): int
     {
-        return (int) $this->get('offset');
+        return $this->integer('offset');
     }
 }

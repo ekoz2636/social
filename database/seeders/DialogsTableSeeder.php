@@ -13,10 +13,14 @@ use Illuminate\Support\Facades\DB;
 
 class DialogsTableSeeder extends Seeder
 {
+    /**
+     * @return array<int, int[]>
+     */
     private function getUsersPartners(): array
     {
         $usersPartners = [];
 
+        /** @var list<int> $usersIds */
         $usersIds = User::withTrashed()->get(['id'])->pluck('id')->toArray();
         $usersCount = \count($usersIds);
 
@@ -48,7 +52,7 @@ class DialogsTableSeeder extends Seeder
         return $usersPartners;
     }
 
-    public function run(Faker $faker)
+    public function run(Faker $faker): void
     {
         $usersPartners = $this->getUsersPartners();
         $usersCount = \count($usersPartners);

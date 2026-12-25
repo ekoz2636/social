@@ -22,8 +22,8 @@ class MessageAddToIndex implements ShouldQueue, ShouldBeUnique
     use SerializesModels;
 
     private Message $message;
-    public $tries = 5;
-    public $backoff = 5;
+    public int $tries = 5;
+    public int $backoff = 5;
 
     public function __construct(Message $message)
     {

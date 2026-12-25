@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Collection;
 
 interface DialogRepositoryInterface
 {
+    /**
+     * @return Collection<int, Dialog>
+     */
     public function chunk(int $ownerId, int $offset = 0): Collection;
 
     public function delete(int $id): void;

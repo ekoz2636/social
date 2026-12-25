@@ -46,11 +46,10 @@ class MessagesController extends BaseApiController
             $request->getOffset()
         );
 
-        if ($messages->count() === 0) {
+        $message = $messages->first();
+        if ($message === null) {
             return MessageResource::collection($messages);
         }
-
-        $message = $messages->first();
 
         return MessageResource::collection($messages)->additional([
             'partner' => (new Partner(new Visibility($message->partner)->getUser())),
@@ -60,12 +59,14 @@ class MessagesController extends BaseApiController
 
     public function chunk(ChunkRequest $request): JsonResource
     {
+        /** @var User $user */
+        $user = Auth::user();
         $messages = $this->messageRepository->chunk($request->getDialogId(), $request->getOffset());
-        $message = $messages->first();
+        $partner = $messages->first()->partner ?? $this->getPartner($request->getDialogId(), $user);
 
         return MessageResource::collection($messages)->additional([
-            'partner' => (new Partner(new Visibility($message->partner)->getUser())),
-            'owner' => (new Owner($message->owner)),
+            'partner' => (new Partner(new Visibility($partner)->getUser())),
+            'owner' => (new Owner($user)),
         ]);
     }
 
@@ -85,11 +86,19 @@ class MessagesController extends BaseApiController
 
         $message = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
 
+        /** @var int $partnerDialogId the partner dialog is created by SendService if it did not exist */
         $partnerDialogId = Dialog::query()->where(['id' => $request->getDialogId()])->value('partner_dialog_id');
         $ids = [$request->getDialogId(), $partnerDialogId];
         \sort($ids);
         event(new MessageSent($message, $ids[0], $ids[1]));
 
         return new MessageResource($message);
+    }
+
+    private function getPartner(int $dialogId, User $owner): User
+    {
+        $dialog = Dialog::withTrashed()->where('owner_id', $owner->id)->findOrFail($dialogId);
+
+        return User::withTrashed()->findOrFail($dialog->partner_id);
     }
 }
