@@ -9,9 +9,9 @@ use App\Http\Resources\Partner;
 use App\Http\Resources\User as UserResource;
 use App\Models\Dialog;
 use App\Models\User;
+use Illuminate\Contracts\View\Factory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Contracts\View\Factory;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -57,7 +57,7 @@ class DialogsController extends Controller
         $userResource = new UserResource($user);
 
         return view('dialog.view', [
-            'partner' => (new Partner((new Visibility($partner))->getUser())),
+            'partner' => (new Partner(new Visibility($partner)->getUser())),
             'dialogId' => $id,
             'partnerDialogId' => $dialog->partner_dialog_id,
             'user' => $userResource,

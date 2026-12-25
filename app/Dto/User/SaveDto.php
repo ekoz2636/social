@@ -73,9 +73,9 @@ class SaveDto
     public function getDateOfBirth(): ?string
     {
         if (
-            isset($this->dayOfBirth) &&
-            isset($this->monthOfBirth) &&
-            isset($this->yearOfBirth)
+            isset($this->dayOfBirth, $this->monthOfBirth, $this->yearOfBirth)
+
+
         ) {
             return DateOfBirth::getDateFormatted($this->dayOfBirth, $this->monthOfBirth, $this->yearOfBirth);
         }

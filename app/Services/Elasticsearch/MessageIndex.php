@@ -20,8 +20,7 @@ class MessageIndex
     public function __construct(
         private readonly Client $client,
         private readonly string $name,
-    ) {
-    }
+    ) {}
 
     /**
      * Drops the index with all its documents and creates an empty one.
@@ -61,7 +60,7 @@ class MessageIndex
     public function delete(array $ids): void
     {
         $this->bulk(\array_map(
-            static fn (int $id): array => ['delete' => ['_id' => (string) $id]],
+            static fn(int $id): array => ['delete' => ['_id' => (string) $id]],
             \array_values($ids)
         ));
     }

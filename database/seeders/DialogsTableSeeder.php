@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Models\Dialog;
+use App\Models\User;
+use App\Utils\Randomize;
+use Faker\Generator as Faker;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use App\Models\User;
-use Faker\Generator as Faker;
-use App\Models\Dialog;
-use App\Utils\Randomize;
 
 class DialogsTableSeeder extends Seeder
 {
@@ -18,29 +18,29 @@ class DialogsTableSeeder extends Seeder
         $usersPartners = [];
 
         $usersIds = User::withTrashed()->get(['id'])->pluck('id')->toArray();
-        $usersCount = count($usersIds);
+        $usersCount = \count($usersIds);
 
         foreach ($usersIds as $userId) {
-            # randomize
+            // randomize
             $dialogsCount = mt_rand(1, $usersCount - 1);
             $partnerIds = $usersIds;
 
-            $keysRemove = array_rand($partnerIds, count($partnerIds) - $dialogsCount);
-            if (!is_array($keysRemove)) {
+            $keysRemove = array_rand($partnerIds, \count($partnerIds) - $dialogsCount);
+            if (!\is_array($keysRemove)) {
                 $keysRemove = [$keysRemove];
             }
             $partnerIds = array_diff_key($partnerIds, array_flip($keysRemove));
 
-            # add partners to current user
+            // add partners to current user
             $usersPartners[$userId] = $partnerIds;
 
-            # add current user to partners
+            // add current user to partners
             foreach ($partnerIds as $partnerId) {
                 $usersPartners[$partnerId][] = $userId;
             }
         }
 
-        # get unique partners
+        // get unique partners
         foreach ($usersIds as $userId) {
             $usersPartners[$userId] = array_unique($usersPartners[$userId]);
         }
@@ -51,7 +51,7 @@ class DialogsTableSeeder extends Seeder
     public function run(Faker $faker)
     {
         $usersPartners = $this->getUsersPartners();
-        $usersCount = count($usersPartners);
+        $usersCount = \count($usersPartners);
         $randomize = new Randomize();
 
         // create dialogs for each user and his partners

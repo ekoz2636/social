@@ -9,13 +9,12 @@ use App\Helpers\User\Visibility;
 use App\Http\Resources\User as UserResource;
 use App\Models\User;
 use App\Repositories\User\UserRepositoryInterface;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Contracts\View\Factory;
-use Illuminate\Support\Facades\Log;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
@@ -37,7 +36,7 @@ class ProfileController extends Controller
 
         return view('profile.index', [
             'isCurrentUser' => $user->isCurrent(),
-            'user' => (new UserResource((new Visibility($user))->getUser())),
+            'user' => (new UserResource(new Visibility($user)->getUser())),
             'currentUser' => (new UserResource(Auth::user())),
         ]);
     }

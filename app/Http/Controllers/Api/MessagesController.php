@@ -11,9 +11,9 @@ use App\Http\Requests\Message\DeleteRequest;
 use App\Http\Requests\Message\SearchRequest;
 use App\Http\Requests\Message\SendRequest;
 use App\Http\Resources\EmptyResource;
+use App\Http\Resources\Message as MessageResource;
 use App\Http\Resources\Owner;
 use App\Http\Resources\Partner;
-use App\Http\Resources\Message as MessageResource;
 use App\Models\Dialog;
 use App\Models\User;
 use App\Repositories\Message\MessageRepositoryInterface;
@@ -53,7 +53,7 @@ class MessagesController extends BaseApiController
         $message = $messages->first();
 
         return MessageResource::collection($messages)->additional([
-            'partner' => (new Partner((new Visibility($message->partner))->getUser())),
+            'partner' => (new Partner(new Visibility($message->partner)->getUser())),
             'owner' => (new Owner($message->owner)),
         ]);
     }
@@ -64,7 +64,7 @@ class MessagesController extends BaseApiController
         $message = $messages->first();
 
         return MessageResource::collection($messages)->additional([
-            'partner' => (new Partner((new Visibility($message->partner))->getUser())),
+            'partner' => (new Partner(new Visibility($message->partner)->getUser())),
             'owner' => (new Owner($message->owner)),
         ]);
     }
@@ -75,7 +75,7 @@ class MessagesController extends BaseApiController
             $this->deleteService->delete($request->getIds());
         });
 
-        return (new EmptyResource($request));
+        return new EmptyResource($request);
     }
 
     public function send(SendRequest $request): JsonResource
@@ -83,9 +83,7 @@ class MessagesController extends BaseApiController
         /** @var User $user */
         $user = Auth::user();
 
-        $message = DB::transaction(function () use ($user, $request) {
-            return $this->sendService->send($user->id, $request->getDialogId(), $request->getText());
-        });
+        $message = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
 
         $partnerDialogId = Dialog::query()->where(['id' => $request->getDialogId()])->value('partner_dialog_id');
         $ids = [$request->getDialogId(), $partnerDialogId];

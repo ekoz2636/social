@@ -29,9 +29,9 @@ class DeleteService
     public function delete(array $ids): void
     {
         $dialogIds = Message::query()->whereIn('id', $ids)->groupBy('dialog_id')->pluck('dialog_id')->all();
-        if (count($dialogIds) === 0) {
+        if (\count($dialogIds) === 0) {
             throw new NotFoundHttpException('Found no dialogs for presented messages');
-        } elseif (count($dialogIds) > 1) {
+        } elseif (\count($dialogIds) > 1) {
             throw new BadRequestHttpException('It is not allowed to delete messages from several dialogs per one request');
         }
 

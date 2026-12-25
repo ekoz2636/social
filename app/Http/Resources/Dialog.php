@@ -10,7 +10,7 @@ use App\Models\Dialog as DialogModel;
 class Dialog extends AbstractResource
 {
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      */
     public function toArray($request): array
     {
@@ -19,7 +19,7 @@ class Dialog extends AbstractResource
 
         return [
             'id' => $dialog->id,
-            'partner' => (new Partner((new Visibility($dialog->partner))->getUser())),
+            'partner' => (new Partner(new Visibility($dialog->partner)->getUser())),
             'message' => (new Message($dialog->latestMessage)),
             'deletedAt' => $dialog->deleted_at,
             'updatedAt' => $dialog->updated_at,

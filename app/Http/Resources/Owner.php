@@ -9,7 +9,7 @@ use App\Models\User as UserModel;
 class Owner extends AbstractResource
 {
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      */
     public function toArray($request): array
     {

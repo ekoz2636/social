@@ -76,7 +76,7 @@ class MessageIndexTest extends TestCase
 
     private function message(int $id, int $dialogId, string $text, string $createdAt): Message
     {
-        return (new Message())->forceFill([
+        return new Message()->forceFill([
             'id' => $id,
             'dialog_id' => $dialogId,
             'text' => $text,

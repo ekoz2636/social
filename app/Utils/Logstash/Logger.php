@@ -15,6 +15,7 @@ class Logger
     {
         $handler = new SocketHandler("{$config['protocol']}://{$config['host']}:{$config['port']}");
         $handler->setFormatter(new LogstashFormatter(config('app.name')));
+
         return new MonologLogger('logstash.main', [$handler]);
     }
 }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
-use App\Dto\User\SettingsSaveDto;
 use App\Dto\User\SaveDto;
+use App\Dto\User\SettingsSaveDto;
 use App\Http\Requests\User\ChangePasswordRequest;
 use App\Http\Requests\User\EditSaveRequest;
 use App\Http\Requests\User\SettingsSaveRequest;
@@ -24,9 +24,7 @@ class ProfileController extends BaseApiController
         $user = Auth::user();
 
         $editSaveDto = SaveDto::createFromRequest($request);
-        $user = DB::transaction(function () use ($userRepository, $user, $editSaveDto) {
-            return $userRepository->save($user, $editSaveDto);
-        });
+        $user = DB::transaction(fn() => $userRepository->save($user, $editSaveDto));
 
         return new UserResource($user);
     }
@@ -35,9 +33,7 @@ class ProfileController extends BaseApiController
     {
         /** @var User $user */
         $user = Auth::user();
-        $user = DB::transaction(function () use ($userRepository, $user, $request) {
-            return $userRepository->changePassword($user, $request->post('new_password'));
-        });
+        $user = DB::transaction(fn() => $userRepository->changePassword($user, $request->post('new_password')));
 
         return new UserResource($user);
     }
@@ -48,9 +44,7 @@ class ProfileController extends BaseApiController
         $user = Auth::user();
 
         $settingsSaveDto = SettingsSaveDto::createFromRequest($request);
-        $user = DB::transaction(function () use ($userRepository, $user, $settingsSaveDto) {
-            return $userRepository->saveSettings($user, $settingsSaveDto);
-        });
+        $user = DB::transaction(fn() => $userRepository->saveSettings($user, $settingsSaveDto));
 
         return new UserResource($user);
     }

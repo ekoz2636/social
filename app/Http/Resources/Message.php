@@ -9,7 +9,7 @@ use App\Models\Message as MessageModel;
 class Message extends AbstractResource
 {
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      */
     public function toArray($request): array
     {

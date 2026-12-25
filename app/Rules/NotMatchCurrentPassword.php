@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Hash;
 class NotMatchCurrentPassword implements Rule
 {
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      */
     public function passes($attribute, $value)
     {
@@ -18,7 +18,7 @@ class NotMatchCurrentPassword implements Rule
     }
 
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      */
     public function message()
     {

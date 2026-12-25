@@ -22,41 +22,35 @@ class DialogRepository implements DialogRepositoryInterface
             ->select(['id', 'partner_id', 'owner_id', 'deleted_at', 'updated_at'])
             ->with([
                 'owner:id,first_name,last_name,avatar,date_of_birth,about,avatar,email,visibility_mode',
-                'partner' => function (BelongsTo $belongsTo) {
-                    return $belongsTo->select([
+                'partner' => fn(BelongsTo $belongsTo) => $belongsTo->select([
+                    'id',
+                    'first_name',
+                    'last_name',
+                    'avatar',
+                    'visibility_mode',
+                    'deleted_at',
+                ])->withoutGlobalScope(SoftDeletingScope::class),
+                'latestMessage' => fn(HasOne $hasOne) => $hasOne->select([
+                    'id',
+                    'type',
+                    'text',
+                    'created_at',
+                    'updated_at',
+                    'read_at',
+                    'dialog_id',
+                    'owner_id',
+                    'partner_id',
+                ])->with([
+                    'owner',
+                    'partner' => fn(BelongsTo $belongsTo) => $belongsTo->select([
                         'id',
                         'first_name',
                         'last_name',
                         'avatar',
                         'visibility_mode',
                         'deleted_at',
-                    ])->withoutGlobalScope(SoftDeletingScope::class);
-                },
-                'latestMessage' => function (HasOne $hasOne) {
-                    return $hasOne->select([
-                        'id',
-                        'type',
-                        'text',
-                        'created_at',
-                        'updated_at',
-                        'read_at',
-                        'dialog_id',
-                        'owner_id',
-                        'partner_id',
-                    ])->with([
-                        'owner',
-                        'partner' => function (BelongsTo $belongsTo) {
-                            return $belongsTo->select([
-                                'id',
-                                'first_name',
-                                'last_name',
-                                'avatar',
-                                'visibility_mode',
-                                'deleted_at',
-                            ])->withoutGlobalScope(SoftDeletingScope::class);
-                        },
-                    ]);
-                },
+                    ])->withoutGlobalScope(SoftDeletingScope::class),
+                ]),
             ])
             ->where('owner_id', $ownerId)
             ->limit(self::CHUNK_SIZE)
@@ -92,7 +86,7 @@ class DialogRepository implements DialogRepositoryInterface
         ]);
         $dialog->save();
 
-        DB::table((new Dialog())->getTable())
+        DB::table(new Dialog()->getTable())
             ->where('id', $partnerDialogId)
             ->update(['partner_dialog_id' => $dialog->id]);
 
@@ -103,9 +97,9 @@ class DialogRepository implements DialogRepositoryInterface
     {
         /** @var Dialog $dialog */
         $dialog = Dialog::withTrashed()->with('latestMessage')->findOrFail($dialogId);
-        $datetime = $datetime ?? $dialog->latestMessage->created_at ?? $dialog->created_at;
+        $datetime ??= $dialog->latestMessage->created_at ?? $dialog->created_at;
 
-        DB::table((new Dialog())->getTable())
+        DB::table(new Dialog()->getTable())
             ->where('id', $dialogId)
             ->update([Dialog::UPDATED_AT => $datetime]);
 

@@ -16,7 +16,10 @@ use Illuminate\Support\Facades\Log;
 
 class MessageAddToIndex implements ShouldQueue, ShouldBeUnique
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
 
     private Message $message;
     public $tries = 5;

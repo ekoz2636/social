@@ -9,13 +9,13 @@ class Email
     public static function obfuscateEmail(string $email): ?string
     {
         $parts = explode('@', $email);
-        if (count($parts) !== 2) {
+        if (\count($parts) !== 2) {
             return null;
         }
 
         $domain = $parts[1];
         $domainParts = explode('.', $domain);
-        if (count($domainParts) !== 2) {
+        if (\count($domainParts) !== 2) {
             return null;
         }
 
@@ -23,8 +23,8 @@ class Email
         $domainExt = $domainParts[1];
 
         $name = $parts[0];
-        $nameLength = strlen($name);
-        $domainNameLength = strlen($domainName);
+        $nameLength = \strlen($name);
+        $domainNameLength = \strlen($domainName);
 
         $nameCharsCountToObfuscate = (int) ceil($nameLength / 2);
         $domainCharsCountToObfuscate = (int) ceil($domainNameLength / 2);

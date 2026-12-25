@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Models\Dialog;
+use App\Utils\Randomize;
+use Faker\Generator as Faker;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Faker\Generator as Faker;
-use App\Models\Dialog;
-use App\Models\Message;
-use App\Utils\Randomize;
 
 class MessagesTableSeeder extends Seeder
 {
@@ -28,18 +27,18 @@ class MessagesTableSeeder extends Seeder
                 unset($dialogsCollection[$key]);
                 unset($skipItemsIds[$dialog->id]);
                 continue;
-            } else {
-                unset($skipItemKey);
             }
+            unset($skipItemKey);
 
-            # try to find partner's copy of dialog
+
+            // try to find partner's copy of dialog
             /** @var Dialog $partnerDialog */
             $partnerDialog = $dialogsCollection->get($dialog->partner_dialog_id);
             if (empty($partnerDialog)) {
-                die('Can\'t find partner dialog while grouping dialogs.');
+                exit('Can\'t find partner dialog while grouping dialogs.');
             }
 
-            # add partner's copy of dialog in skip array
+            // add partner's copy of dialog in skip array
             $skipItemsIds[$partnerDialog->id] = true;
 
             $messagesCount = rand(0, 100);
@@ -78,11 +77,11 @@ class MessagesTableSeeder extends Seeder
                 $multiInsert[] = $partnerDialogInsert;
             }
 
-            if (count($multiInsert) > 0) {
+            if (\count($multiInsert) > 0) {
                 DB::table('messages')->insert($multiInsert);
             }
 
-            # Progress logs
+            // Progress logs
             $forDialogsCreatedCount += 2;
             if ($forDialogsCreatedCount % 100 === 0) {
                 echo "create messages for $forDialogsCreatedCount dialogs of $dialogsCount.\n";

@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Utils\Logstash\Logger;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
-use App\Utils\Logstash\Logger;
 
 return [
 

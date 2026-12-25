@@ -6,15 +6,17 @@ namespace App\Events;
 
 use App\Http\Resources\MessageSent as MessageSentResource;
 use App\Models\Message;
-use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Queue\SerializesModels;
-use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\SerializesModels;
 
 class MessageSent implements ShouldBroadcast
 {
-    use Dispatchable, InteractsWithSockets, SerializesModels;
+    use Dispatchable;
+    use InteractsWithSockets;
+    use SerializesModels;
 
     public MessageSentResource $receiverMessage;
 
@@ -25,7 +27,7 @@ class MessageSent implements ShouldBroadcast
     public function __construct(Message $ownerMessage, int $dialogIdOne, int $dialogIdTwo)
     {
         $this->dialogIdOne = $dialogIdOne;
-        $this->dialogIdTwo= $dialogIdTwo;
+        $this->dialogIdTwo = $dialogIdTwo;
 
         $receiverDialogId = $ownerMessage->dialog_id === $dialogIdTwo ? $dialogIdOne : $dialogIdTwo;
         $receiverMessage = Message::query()

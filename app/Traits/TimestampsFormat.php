@@ -20,7 +20,7 @@ trait TimestampsFormat
         }
 
         if (\is_string($value)) {
-            return (new Carbon($value))->format($this->getDateFormat());
+            return new Carbon($value)->format($this->getDateFormat());
         }
 
         return null;

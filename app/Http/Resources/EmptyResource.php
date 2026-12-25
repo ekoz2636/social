@@ -7,7 +7,7 @@ namespace App\Http\Resources;
 class EmptyResource extends AbstractResource
 {
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      */
     public function toArray($request): array
     {

@@ -68,7 +68,8 @@ class MessagesTest extends TestCase
         ]);
         try {
             $this->app->make(MessageIndex::class)->add([$this->message]);
-        } catch (NoNodeAvailableException $exception) {}
+        } catch (NoNodeAvailableException $exception) {
+        }
 
         $this->partnerMessage = Message::factory()->create([
             'dialog_id' => $this->partnerDialog->id,
@@ -80,18 +81,21 @@ class MessagesTest extends TestCase
         ]);
         try {
             $this->app->make(MessageIndex::class)->add([$this->partnerMessage]);
-        } catch (NoNodeAvailableException $exception) {}
+        } catch (NoNodeAvailableException $exception) {
+        }
     }
 
     public function tearDown(): void
     {
         try {
             $this->app->make(MessageIndex::class)->delete([$this->message->id]);
-        } catch (NoNodeAvailableException $exception) {}
+        } catch (NoNodeAvailableException $exception) {
+        }
         $this->message->forceDelete();
         try {
             $this->app->make(MessageIndex::class)->delete([$this->partnerMessage->id]);
-        } catch (NoNodeAvailableException $exception) {}
+        } catch (NoNodeAvailableException $exception) {
+        }
         $this->partnerMessage->forceDelete();
 
         $this->dialog->forceDelete();
@@ -177,7 +181,7 @@ class MessagesTest extends TestCase
         $secondPageIds = \array_column(\json_decode($responseSecondPage->getContent(), true)['data'], 'id');
         $this->assertEquals($secondPageIds, $secondChunkIds);
 
-        DB::table((new Message())->getTable())->whereIn('id', $messages->keyBy('id')->keys()->all())->delete();
+        DB::table(new Message()->getTable())->whereIn('id', $messages->keyBy('id')->keys()->all())->delete();
     }
 
     public function testChunkOrderIsStableForSameCreatedAt(): void
@@ -199,7 +203,7 @@ class MessagesTest extends TestCase
                 \array_column($response->json('data'), 'id')
             );
         } finally {
-            DB::table((new Message())->getTable())->whereIn('id', $ids)->delete();
+            DB::table(new Message()->getTable())->whereIn('id', $ids)->delete();
         }
     }
 
@@ -274,7 +278,7 @@ class MessagesTest extends TestCase
         $this->message->refresh();
         $this->assertNotNull($this->message->deleted_at);
 
-        DB::table((new Message())->getTable())->whereIn('id', $messageIds)->delete();
+        DB::table(new Message()->getTable())->whereIn('id', $messageIds)->delete();
     }
 
     public function testDeleteFail(): void

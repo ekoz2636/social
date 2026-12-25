@@ -4,24 +4,21 @@ declare(strict_types=1);
 
 namespace App\Utils\Faker\Provider;
 
+use Faker\Provider\Base;
+use InvalidArgumentException;
+use RuntimeException;
+
 use function copy;
 use function curl_exec;
 use function curl_getinfo;
 use function curl_init;
 use function curl_setopt;
-use Faker\Provider\Base;
 use function fclose;
 use function fopen;
-use function function_exists;
 use function http_build_query;
-use function ini_get;
-use InvalidArgumentException;
 use function is_dir;
-use function is_null;
 use function is_writable;
 use function md5;
-use RuntimeException;
-use function sprintf;
 use function sys_get_temp_dir;
 use function uniqid;
 use function unlink;
@@ -68,7 +65,7 @@ final class PicsumImage extends Base
             $queryParams['random'] = 1;
         }
 
-        return $baseUrl.$url.'?'.http_build_query($queryParams);
+        return $baseUrl . $url . '?' . http_build_query($queryParams);
     }
 
     /**
@@ -90,28 +87,28 @@ final class PicsumImage extends Base
      */
     public static function image($dir = null, $width = 640, $height = 480, $category = null, $fullPath = true, $randomize = true, $word = null)
     {
-        $dir = is_null($dir) ? sys_get_temp_dir() : $dir; // GNU/Linux / OS X / Windows compatible
+        $dir = $dir === null ? sys_get_temp_dir() : $dir; // GNU/Linux / OS X / Windows compatible
         // Validate directory path
         if (!is_dir($dir) || !is_writable($dir)) {
-            throw new InvalidArgumentException(sprintf('Cannot write to directory "%s"', $dir));
+            throw new InvalidArgumentException(\sprintf('Cannot write to directory "%s"', $dir));
         }
 
         // Generate a random filename. Use the server address so that a file
         // generated at the same time on a different server won't have a collision.
         $name = md5(uniqid(empty($_SERVER['SERVER_ADDR']) ? '' : $_SERVER['SERVER_ADDR'], true));
-        $filename = $name.'.jpg';
-        $filepath = $dir.DIRECTORY_SEPARATOR.$filename;
+        $filename = $name . '.jpg';
+        $filepath = $dir . DIRECTORY_SEPARATOR . $filename;
 
         $url = static::imageUrl($width, $height, $category, $randomize, $word);
 
         // save file
-        if (function_exists('curl_exec')) {
+        if (\function_exists('curl_exec')) {
             $filepath = static::curlImage($filepath, $url);
 
             return $fullPath ? $filepath : $filename;
         }
 
-        if (ini_get('allow_url_fopen')) {
+        if (\ini_get('allow_url_fopen')) {
             // use remote fopen() via copy()
             copy($url, $filepath);
 
@@ -124,7 +121,7 @@ final class PicsumImage extends Base
     private static function curlImage(string $filepath, string $url)
     {
         // use cURL
-        $file = fopen($filepath, 'w');
+        $file = fopen($filepath, 'wb');
         $curl = curl_init($url);
         curl_setopt($curl, CURLOPT_FILE, $file);
         curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
@@ -133,6 +130,7 @@ final class PicsumImage extends Base
 
         if (!$success) {
             unlink($filepath);
+
             // could not contact the distant URL or HTTP error - fail silently.
             return false;
         }

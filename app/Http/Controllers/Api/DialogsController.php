@@ -49,7 +49,7 @@ class DialogsController extends BaseApiController
 
         $this->dialogRepository->delete($dialogId);
 
-        return (new EmptyResource($request));
+        return new EmptyResource($request);
     }
 
     public function restore(Request $request): JsonResource
@@ -64,6 +64,6 @@ class DialogsController extends BaseApiController
 
         $this->dialogRepository->restore($dialogId);
 
-        return (new EmptyResource($request));
+        return new EmptyResource($request);
     }
 }

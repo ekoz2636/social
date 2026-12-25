@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     /*
@@ -66,7 +68,7 @@ return [
 
     'providers' => [
         'users' => [
-//            'driver' => 'eloquent',
+            //            'driver' => 'eloquent',
             'driver' => 'CustomUserProvider',
 
             'model' => App\Models\User::class,

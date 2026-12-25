@@ -21,9 +21,7 @@ class MessageRepository implements MessageRepositoryInterface
 {
     private const CHUNK_SIZE = 20;
 
-    public function __construct(private readonly MessageIndex $messageIndex)
-    {
-    }
+    public function __construct(private readonly MessageIndex $messageIndex) {}
 
     public function searchInDialog(string $text, int $dialogId, int $offset, int $sortCode = SORT_DESC): Collection
     {
@@ -36,16 +34,14 @@ class MessageRepository implements MessageRepositoryInterface
             ->select(['id', 'text', 'type', 'created_at', 'updated_at', 'read_at', 'owner_id', 'partner_id'])
             ->with([
                 'owner',
-                'partner' => function (BelongsTo $belongsTo) {
-                    return $belongsTo->select([
-                        'id',
-                        'first_name',
-                        'last_name',
-                        'avatar',
-                        'visibility_mode',
-                        'deleted_at',
-                    ])->withoutGlobalScope(SoftDeletingScope::class);
-                },
+                'partner' => fn(BelongsTo $belongsTo) => $belongsTo->select([
+                    'id',
+                    'first_name',
+                    'last_name',
+                    'avatar',
+                    'visibility_mode',
+                    'deleted_at',
+                ])->withoutGlobalScope(SoftDeletingScope::class),
             ])
             ->whereIn('id', $ids)
             ->where('owner_id', $user->id)
@@ -63,16 +59,14 @@ class MessageRepository implements MessageRepositoryInterface
             ->select(['id', 'text', 'type', 'created_at', 'updated_at', 'read_at', 'owner_id', 'partner_id'])
             ->with([
                 'owner',
-                'partner' => function (BelongsTo $belongsTo) {
-                    return $belongsTo->select([
-                        'id',
-                        'first_name',
-                        'last_name',
-                        'avatar',
-                        'visibility_mode',
-                        'deleted_at',
-                    ])->withoutGlobalScope(SoftDeletingScope::class);
-                },
+                'partner' => fn(BelongsTo $belongsTo) => $belongsTo->select([
+                    'id',
+                    'first_name',
+                    'last_name',
+                    'avatar',
+                    'visibility_mode',
+                    'deleted_at',
+                ])->withoutGlobalScope(SoftDeletingScope::class),
             ])
             ->where('dialog_id', $dialogId)
             ->where('owner_id', $user->id)
@@ -85,13 +79,13 @@ class MessageRepository implements MessageRepositoryInterface
 
     public function massDelete(array $ids): void
     {
-        $now = Carbon::now()->format((new Message)->getDateFormat());
+        $now = Carbon::now()->format(new Message()->getDateFormat());
 
-        DB::table((new Message())->getTable())
+        DB::table(new Message()->getTable())
             ->whereIn('id', $ids)
             ->update(['deleted_at' => $now]);
 
-        dispatch((new MessagesDeleteFromIndex($ids))
+        dispatch(new MessagesDeleteFromIndex($ids)
             ->onQueue('messagesDeleteFromIndex')
             ->afterCommit()
         );
@@ -113,7 +107,7 @@ class MessageRepository implements MessageRepositoryInterface
         ]);
         $message->save();
 
-        dispatch((new MessageAddToIndex($message))
+        dispatch(new MessageAddToIndex($message)
             ->onQueue('messageAddToIndex')
             ->afterCommit()
         );

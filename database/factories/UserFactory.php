@@ -8,8 +8,8 @@ use App\Helpers\User\Avatar;
 use App\Models\User;
 use App\Utils\Faker\Provider\PicsumImage;
 use App\Utils\Randomize;
-use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 class UserFactory extends Factory
 {

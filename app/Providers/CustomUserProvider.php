@@ -14,11 +14,12 @@ class CustomUserProvider extends OriginalEloquentUserProvider
      * Get a new query builder for the model instance.
      *
      * @param  Model|null  $model
+     *
      * @return Builder
      */
     protected function newModelQuery($model = null)
     {
-        return is_null($model)
+        return $model === null
             ? ($this->createModel())::withTrashed()->newQuery()
             : $model::withTrashed()->newQuery();
     }

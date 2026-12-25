@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Contracts\View\Factory;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Contracts\View\Factory;
 use Illuminate\View\View;
 
 class LoginController extends Controller
@@ -53,9 +53,10 @@ class LoginController extends Controller
 
         if (Auth::attempt($credentials)) {
             return redirect($this->redirectTo);
-        } else {
-            return back()->withErrors('Incorrect login or password.');
         }
+
+        return back()->withErrors('Incorrect login or password.');
+
     }
 
     /**
@@ -64,6 +65,7 @@ class LoginController extends Controller
     public function logout()
     {
         Auth::logout();
+
         return redirect('/');
     }
 }
