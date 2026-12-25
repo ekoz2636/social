@@ -65,17 +65,17 @@ class EditSaveRequest extends FormRequest
 
     public function getDayOfBirth(): ?int
     {
-        return $this->input('dayOfBirth');
+        return $this->input('dayOfBirth') ? (int) $this->input('dayOfBirth') : null;
     }
 
     public function getMonthOfBirth(): ?int
     {
-        return $this->input('monthOfBirth');
+        return $this->input('monthOfBirth') ? (int) $this->input('monthOfBirth') : null;
     }
 
     public function getYearOfBirth(): ?int
     {
-        return $this->input('yearOfBirth');
+        return $this->input('yearOfBirth') ? (int) $this->input('yearOfBirth') : null;
     }
 
     public function getAvatar(): ?UploadedFile

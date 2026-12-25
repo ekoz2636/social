@@ -118,6 +118,41 @@ class ProfileTest extends TestCase
     }
 
     /**
+     * The profile form sends FormData, so all values come as strings.
+     */
+    public function testEditSaveDateOfBirthAsStrings(): void
+    {
+        $userActing = $this->actingAs($this->user);
+        $response = $userActing->post('api/profile/edit/save', [
+            'firstName' => 'John',
+            'lastName' => 'Doe',
+            'dayOfBirth' => '22',
+            'monthOfBirth' => '3',
+            'yearOfBirth' => '2000',
+        ]);
+
+        $response->assertOk();
+        $this->assertEquals('2000-03-22', $this->user->date_of_birth);
+    }
+
+    public function testEditSaveEmptyDateOfBirth(): void
+    {
+        $userActing = $this->actingAs($this->user);
+        $response = $userActing->post('api/profile/edit/save', [
+            'firstName' => 'John',
+            'lastName' => 'Doe',
+            'dayOfBirth' => '',
+            'monthOfBirth' => '',
+            'yearOfBirth' => '',
+            'about' => '',
+        ]);
+
+        $response->assertOk();
+        $this->assertNull($this->user->date_of_birth);
+        $this->assertNull($this->user->about);
+    }
+
+    /**
      * @depends testEditSaveSimple
      */
     public function testEditSaveDateOfBirthValidationError(): void

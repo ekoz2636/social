@@ -157,10 +157,11 @@
                 formData.append('_token', this.$refs.form.elements._token.value);
                 formData.append('firstName', this.firstName);
                 formData.append('lastName', this.lastName);
-                formData.append('dayOfBirth', this.dayOfBirth);
-                formData.append('monthOfBirth', this.monthOfBirth);
-                formData.append('yearOfBirth', this.yearOfBirth);
-                formData.append('about', this.about);
+                // FormData turns null into the "null" string, so send an empty value instead
+                formData.append('dayOfBirth', this.dayOfBirth === null ? '' : this.dayOfBirth);
+                formData.append('monthOfBirth', this.monthOfBirth === null ? '' : this.monthOfBirth);
+                formData.append('yearOfBirth', this.yearOfBirth === null ? '' : this.yearOfBirth);
+                formData.append('about', this.about === null ? '' : this.about);
                 if (this.newAvatarFile !== null) {
                     formData.append('avatar', this.newAvatarFile);
                 }
