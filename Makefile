@@ -32,5 +32,19 @@ npm-install:
 npm-build:
 	@docker-compose exec app bash -c "npm run prod"
 
+phpstan:
+	@docker-compose exec app vendor/bin/phpstan analyse --memory-limit=1G
+
+cs-fix:
+	@docker-compose exec app vendor/bin/php-cs-fixer fix --verbose
+
+cs-check:
+	@docker-compose exec app vendor/bin/php-cs-fixer check --diff --verbose
+
+phpcs:
+	@docker-compose exec app vendor/bin/phpcs
+
+lint: cs-check phpcs phpstan
+
 project-install: env-file compose-up composer-install env-install storage-link create-avatars-dir db-install storage-permissions npm-install npm-build
 	@echo "Project was successfully installed."
