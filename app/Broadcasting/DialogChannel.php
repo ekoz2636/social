@@ -16,8 +16,8 @@ class DialogChannel
         $user = Auth::user();
 
         return Dialog::query()
-            ->where(['id' => $dialogIdOne, 'owner_id' => $user->id])
-            ->orWhere(['id' => $dialogIdTwo, 'owner_id' => $user->id])
+            ->whereIn('id', [$dialogIdOne, $dialogIdTwo])
+            ->where('owner_id', $user->id)
             ->exists();
     }
 }

@@ -61,7 +61,8 @@ class CreateIndex extends Command
         $columnsToIndex = array_keys($mapping[$esParams['index']]['mappings'][$esParams['type']]['properties']);
 
         $instance::withTrashed()
-            ->select($columnsToIndex)
+            // the key is required: it becomes the document _id
+            ->select([$instance->getKeyName(), ...$columnsToIndex])
             ->chunk(1000, function (ElasticquentCollection $chunk) {
                 $result = $chunk->addToIndex();
                 if (array_key_exists('errors', $result) && $result['errors'] !== false ) {

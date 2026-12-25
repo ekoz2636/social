@@ -42,6 +42,9 @@ class MessageRepository implements MessageRepositoryInterface
 
     public function searchInDialog(string $text, int $dialogId, int $offset, int $sortCode = SORT_DESC): Collection
     {
+        /** @var User $user */
+        $user = Auth::user();
+
         $sort = $sortCode === SORT_DESC ? 'DESC' : 'ASC';
         $searchResKeys = $this->search([
             ['match' => ['text' => $text]],
@@ -69,6 +72,7 @@ class MessageRepository implements MessageRepositoryInterface
                 },
             ])
             ->whereIn('id', $searchResKeys)
+            ->where('owner_id', $user->id)
             ->orderByDesc('created_at')
             ->get();
     }
