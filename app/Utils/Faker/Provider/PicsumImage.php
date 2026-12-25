@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Utils\Faker\Provider;
 
 use function copy;
-use function curl_close;
 use function curl_exec;
 use function curl_getinfo;
 use function curl_init;
@@ -131,7 +130,6 @@ final class PicsumImage extends Base
         curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
         $success = curl_exec($curl) && curl_getinfo($curl, CURLINFO_HTTP_CODE) === 200;
         fclose($file);
-        curl_close($curl);
 
         if (!$success) {
             unlink($filepath);

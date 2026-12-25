@@ -1,5 +1,8 @@
 SHELL = /bin/sh
 
+env-file:
+	@test -f .env || cp .env.example .env
+
 compose-up:
 	@docker-compose up -d --build --remove-orphans
 
@@ -7,10 +10,12 @@ composer-install:
 	@docker-compose exec app composer install --no-interaction --optimize-autoloader
 
 env-install:
-	@docker-compose exec app bash -c "cp .env.example .env && php artisan key:generate && php artisan config:cache"
+	@docker-compose exec app php artisan key:generate --force
+	@docker-compose up -d --no-deps app
+	@docker-compose restart web
 
 db-install:
-	@docker-compose exec app bash -c "php artisan migrate && php artisan db:seed && php artisan elasticsearch:createIndex 'App\Message'"
+	@docker-compose exec app bash -c "php artisan migrate && php artisan db:seed && php artisan elasticsearch:createIndex 'App\Models\Message'"
 
 storage-link:
 	@docker-compose exec app bash -c "php artisan storage:link"
@@ -18,11 +23,14 @@ storage-link:
 create-avatars-dir:
 	@docker-compose exec app bash -c "mkdir storage/app/public/images/avatars -p"
 
+storage-permissions:
+	@docker-compose exec app bash -c "chmod -R a+rwX storage bootstrap/cache"
+
 npm-install:
-	@docker-compose exec app bash -c "npm install"
+	@docker-compose exec app bash -c "npm ci"
 
 npm-build:
 	@docker-compose exec app bash -c "npm run prod"
 
-project-install: compose-up composer-install env-install storage-link create-avatars-dir db-install npm-install npm-build
+project-install: env-file compose-up composer-install env-install storage-link create-avatars-dir db-install storage-permissions npm-install npm-build
 	@echo "Project was successfully installed."

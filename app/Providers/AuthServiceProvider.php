@@ -28,7 +28,7 @@ class AuthServiceProvider extends ServiceProvider
         $this->registerPolicies();
 
         Auth::provider('CustomUserProvider', function ($app, $config) {
-            return new CustomUserProvider($this->app['hash'], $config['model']);
+            return new CustomUserProvider($app['hash'], $config['model']);
         });
     }
 }

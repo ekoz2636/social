@@ -29,7 +29,7 @@ class EditSaveRequest extends FormRequest
             'firstName' => 'required|string|min:2|max:255',
             'lastName' => 'required|string|max:255',
             'about' => 'nullable|string',
-            'avatar' => "nullable|image|mimes:$avatarMimes|max:2048",
+            'avatar' => "nullable|image:allow_svg|mimes:$avatarMimes|max:2048",
         ];
     }
 
