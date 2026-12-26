@@ -31,7 +31,8 @@ class UserFactory extends Factory
             'last_name' => $this->faker->lastName,
             'email' => $this->faker->unique()->safeEmail,
             'password' => bcrypt('000000'),
-            'avatar' => '/storage' . DIRECTORY_SEPARATOR . Avatar::getAvatarRelativePath() . DIRECTORY_SEPARATOR . $this->faker->image(Avatar::getAvatarPublicPath(), 640, 480, null, false),
+            // a closure is not called when the avatar is overridden, so nothing is downloaded in vain
+            'avatar' => fn(): string => $this->avatar(),
             'date_of_birth' => $this->faker->date(),
             'about' => $this->faker->text,
             'visibility_mode' => rand(0, 2),
@@ -40,5 +41,17 @@ class UserFactory extends Factory
             'deleted_at' => $deletedAt,
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Tests get the default avatar: they must not depend on the network or leave files in the storage.
+     */
+    private function avatar(): string
+    {
+        if (app()->runningUnitTests()) {
+            return Avatar::getDefaultAvatar();
+        }
+
+        return '/storage' . DIRECTORY_SEPARATOR . Avatar::getAvatarRelativePath() . DIRECTORY_SEPARATOR . $this->faker->image(Avatar::getAvatarPublicPath(), 640, 480, null, false);
     }
 }

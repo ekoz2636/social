@@ -17,6 +17,13 @@ env-install:
 db-install:
 	@docker-compose exec app bash -c "php artisan migrate && php artisan db:seed && php artisan elasticsearch:createIndex"
 
+test-db-install:
+	@docker-compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d postgres -Atc "select 1 from pg_database where datname = '"'social_test'"'" | grep -q 1 || createdb -U "$$POSTGRES_USER" social_test'
+	@docker-compose exec -T -e DB_DATABASE=social_test -e ELASTICSEARCH_MESSAGES_INDEX=messages_test app sh -c "php artisan migrate --force && php artisan elasticsearch:createIndex"
+
+test:
+	@docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit
+
 storage-link:
 	@docker-compose exec app bash -c "php artisan storage:link"
 

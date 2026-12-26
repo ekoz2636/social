@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class MessageIndexTest extends TestCase
 {
-    private const INDEX = 'messages_test';
+    private const INDEX = 'message_index_test';
 
     private Client $client;
 

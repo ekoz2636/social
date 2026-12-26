@@ -200,7 +200,7 @@ class ProfileTest extends TestCase
             'avatar' => $file,
         ];
         $userActing->post('api/profile/edit/save', $data);
-        $this->assertFileExists(Avatar::getAvatarPublicPath() . DIRECTORY_SEPARATOR . $file->hashName());
+        Storage::assertExists(Avatar::getAvatarRelativePath($file->hashName()));
         Storage::delete(Avatar::getAvatarRelativePath($file->hashName()));
     }
 

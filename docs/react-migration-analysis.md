@@ -167,8 +167,8 @@
 
 `tests/Feature/`: `AuthTest`, `RegisterTest`, `ProfileTest`, `DialogsTest`, `MessagesTest`, `MessageIndexTest`; `tests/Unit/`. Фронтенд-тестов нет.
 К фронтенду привязаны: `assertViewIs('profile.index')` (`tests/Feature/ProfileTest.php:38`), `assertViewIs('dialog.list')` и `assertViewIs('dialog.view')` (`tests/Feature/DialogsTest.php:86`, `:94`), `assertSee('Deleted account')` и `assertSee('The page was deleted.')` (`tests/Feature/ProfileTest.php:51-52`), GET `/auth/logout` (`tests/Feature/AuthTest.php:78`) `[✔ 2026-12-26]`.
-Тесты создают и удаляют строки в рабочей БД и документы в рабочем индексе ES: `phpunit.xml` задаёт только `APP_ENV`, `BCRYPT_ROUNDS`, `CACHE_DRIVER`, `MAIL_DRIVER`, `QUEUE_CONNECTION`, `SESSION_DRIVER`, без `force` и без `DB_*`; `RefreshDatabase` не используется, строки удаляются вручную (`forceDelete`), при падении теста остаются `[✔ 2026-12-26]`. Исправляется шагом 0.2.
-Запускать через `php artisan test`: он убирает из окружения переменные, заданные в `.env`, и тогда срабатывает `phpunit.xml` (очередь `sync`, сессия `array`). Прямой `vendor/bin/phpunit` в контейнере унаследует `env_file` (`APP_ENV=local`, `QUEUE_CONNECTION=rabbitmq`) `[?]`.
+Исправлено шагом 0.2 (2026-12-26): раньше тесты создавали и удаляли строки в рабочей БД и документы в рабочем индексе ES, теперь у них своя база `social_test`, индекс `messages_test` и подставной диск. Строки по-прежнему удаляются вручную (`forceDelete`), `RefreshDatabase` не используется.
+Запускать `make test`. `vendor/bin/phpunit` и `php artisan test` дают одинаковый результат: значения из `phpunit.xml` заданы через `<server>` и сильнее окружения контейнера `[✔ 2026-12-26]`.
 
 ### 2.11. Неиспользуемое
 

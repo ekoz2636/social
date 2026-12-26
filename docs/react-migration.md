@@ -9,10 +9,10 @@
 | | |
 |---|---|
 | Обновлено | 2026-12-26 |
-| Текущий этап | 0 — подготовка. План переписан под отдельное SPA (решения 7.1). Код обоих репозиториев не менялся |
-| Следующий шаг | **пауза по просьбе пользователя (2026-12-26)**. При продолжении: П3 и П4 (раздел 5), вопросы раздела 7, затем шаг 0.1 |
-| Ветки | бэкенд: `react_ts_migration` = `master` = `b7f7c7c`; фронтенд: `react_ts_migration`, один коммит, внутри только `README.md` `[✔ 2026-12-26]` |
-| Что мешает начать | остановлены контейнеры `social-elasticsearch` и `social-rabbitmq` (П4); до шага 0.2 PHP-тесты пишут в рабочую БД |
+| Текущий этап | 0 — подготовка. Шаги 0.1 и 0.2 выполнены, 0.3 — автоматическая часть |
+| Следующий шаг | пользователь коммитит шаг 0.2 и по желанию проходит старый интерфейс руками (0.3); затем шаг 1.1 |
+| Ветки | обе `react_ts_migration`. Бэкенд опережает `master` на коммиты с планом; во фронтенде один коммит, внутри только `README.md` |
+| Что мешает начать | ничего. После перезагрузки хоста `elasticsearch` и `rabbitmq` нужно запускать вручную (до шага 2.2) |
 
 **Как вести файл.** После каждого выполненного шага: отметить чекбокс в разделе 5, обновить таблицу выше, дописать строку в раздел 8. Решения из раздела 3 не стирать: если решение меняется, дописать новое с датой и причиной. Новые находки — в 2.13 анализа, новые вопросы — в раздел 7.
 
@@ -32,8 +32,8 @@
 **Ограничения среды** (действуют для всех сессий, пока пользователь не отменил):
 - PHP есть только в контейнере `social-app`. Команды: `docker exec -e XDEBUG_MODE=off social-app php artisan …`.
 - На хосте Node 18.19.1 — для Vite 8 не годится `[✔]`. Node запускать только в контейнере `node` из compose фронтенда (шаг 3.1).
-- На 2026-12-26 работают `social-app`, `social-nginx`, `social-postgres`, `social-redis`; остановлены `social-rabbitmq`, `social-elasticsearch`, `social-logstash`, `social-kibana`: у них нет политики перезапуска, после перезагрузки хоста они не поднимаются `[✔ docker ps, docker inspect]`.
-- До шага 0.2 PHP-тесты пишут в рабочую БД и индекс Elasticsearch (`phpunit.xml` не переопределяет `DB_*`) `[✔]` — запускать их только с согласия пользователя.
+- `elasticsearch` и `rabbitmq` запущены 2026-12-26; политики перезапуска у них нет, после перезагрузки хоста они не поднимаются: `docker compose up -d elasticsearch rabbitmq`. `logstash` и `kibana` остановлены и для миграции не нужны.
+- PHP-тесты изолированы (шаг 0.2): база `social_test`, индекс `messages_test`, подставной диск. Запускать `make test`; с рабочими данными они падают на проверке в `tests/TestCase.php`.
 - Секреты из `.env` не печатать и не записывать. Файл `.env` правит только пользователь. Имя пользователя, почту, название проекта во внешние сервисы не отправлять.
 - Решениями 7.1 разрешены без отдельного согласия: сервисы compose `queue`, `reverb`, `app-e2e`; `composer require` пакетов `dedoc/scramble` и `laravel/reverb`; создание баз `social_test`, `social_e2e` и индексов `messages_test`, `messages_e2e`. Любое другое изменение контейнеров и данных — с согласия пользователя.
 - В рабочей БД нельзя выполнять `migrate:fresh`, `db:seed`, `elasticsearch:createIndex`. Перед командой с подменой окружения (`-e DB_DATABASE=…`) убедиться, что подмена действует (команда в 4.6). Кэша конфигурации нет: в `bootstrap/cache` только `packages.php` и `services.php` `[✔ 2026-12-26]`.
@@ -529,10 +529,11 @@ Prettier не трогает `src/api/schema.d.ts`, `openapi/`, `dist/`.
 ### 4.6. Тесты
 
 **PHP (шаг 0.2).** Отдельные база `social_test` и индекс `messages_test`:
-- в `phpunit.xml` — `DB_DATABASE` и `ELASTICSEARCH_MESSAGES_INDEX` с `force="true"`: без него переменные контейнера из `env_file` сильнее значений `phpunit.xml`;
+- в `phpunit.xml` переменные заданы элементами `<server>`, а не `<env>`: контейнер передаёт значения `.env` через `$_SERVER`, Laravel читает его первым, а `<env force="true">` в PHPUnit 13 меняет только `putenv` и `$_ENV` `[✔ исходник PhpHandler, 2026-12-26]`. Там же `QUEUE_CONNECTION=sync`, `BROADCAST_DRIVER` и `LOG_CHANNEL` = `null`: тесты не зависят от RabbitMQ и Logstash;
 - в `tests/TestCase.php` — проверка в `setUp`: имя базы не `social_test` или индекс не `messages_test` → тест падает до первого запроса;
 - создание: `docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" social_test'`, затем миграции и индекс с подменой окружения (`-e DB_DATABASE=social_test -e ELASTICSEARCH_MESSAGES_INDEX=messages_test`). Перед ними — контроль подмены: `docker compose exec -e XDEBUG_MODE=off -e DB_DATABASE=social_test app php artisan tinker --execute='echo DB::connection()->getDatabaseName();'` должно вывести `social_test`;
-- тесты сами создают и удаляют свои строки (`forceDelete` в `tearDown`), `RefreshDatabase` не используют — сидирование тестовой базе не нужно.
+- тесты сами создают и удаляют свои строки (`forceDelete` в `tearDown`), `RefreshDatabase` не используют — сидирование тестовой базе не нужно;
+- файлы: `Storage::fake` в `TestCase`, а `UserFactory` в тестах ставит стандартный аватар. Раньше каждый прогон скачивал картинки из интернета и складывал их в рабочую папку аватаров. Весь набор теперь идёт около 5 секунд.
 
 Новые эндпоинты покрываются Feature-тестами в `tests/Feature/Api/`. Тесты старых страниц (`assertViewIs` и другие) не трогаются до шага 7.1: они охраняют старый интерфейс.
 
@@ -609,16 +610,16 @@ make e2e                   # Playwright на https://e2e.social.local
 - [x] **П2** Репозиторий фронтенда создан (2026-12-26): `/home/egor/Projects/social-frontend`, ветка `react_ts_migration`, приватный на GitHub.
 
 Предстоит:
-- [ ] **П3** Закоммитить `docs/` в бэкенде (сейчас каталог не отслеживается): `git add docs && git commit -m "Add React migration plan and analysis"`.
-- [ ] **П4** До шага 0.2 запустить остановленные сервисы: `docker compose up -d elasticsearch rabbitmq`. Elasticsearch нужен тестам поиска, RabbitMQ — отправке сообщений и шагу 2.2.
+- [x] **П3** `docs/` закоммичен (2026-12-26).
+- [x] **П4** (выполнила сессия 2026-12-26) До шага 0.2 запустить остановленные сервисы: `docker compose up -d elasticsearch rabbitmq`. Elasticsearch нужен тестам поиска, RabbitMQ — отправке сообщений и шагу 2.2.
 - [ ] **П5** После каждого шага: просмотреть diff, выполнить выданные сессией `git add`, `git commit`, `git push`.
 - [ ] **П6** Шаг 2.3: добавить в `.env` переменные Reverb (имена в 4.4), пересоздать контейнеры командой из шага.
 - [ ] **П7** Шаг 2.4: принять в браузере сертификат для `https://social.local:8443`.
 - [ ] **П8** Шаг 2.5, по желанию: строка `127.0.0.1 e2e.social.local` в `/etc/hosts`, чтобы открывать стенд e2e в браузере. Playwright она не нужна.
 - [ ] **П9** Шаг 6.1: приёмка нового интерфейса по чек-листу 4.8 и решение о переключении.
 - [ ] **П10** Шаг 6.2: коммит переключения; при проблемах — откат (раздел 6).
-- [ ] **П11** Команда начать этап 7 (окно отката закрыто); после этапа 7 — слияние веток `react_ts_migration` в обоих репозиториях и правка `ТЗ/прогресс.txt`.
-- [ ] **П12** Ответить на вопросы раздела 7; без ответа действуют значения по умолчанию.
+- [ ] **П11** После этапа 7 — слияние веток `react_ts_migration` в обоих репозиториях.
+- [x] **П12** Вопросы раздела 7 решены (2026-12-26).
 
 ### Правила этапов
 
@@ -632,9 +633,9 @@ make e2e                   # Playwright на https://e2e.social.local
 
 ### Этап 0. Подготовка
 
-- [ ] **0.1 [Б] Резервная копия сборки старого интерфейса.** Бандлы не в git, владелец root, пересобрать их можно только на Node 14. `docker exec social-app tar czf storage/app/legacy-frontend.tar.gz public/js public/css public/images public/fonts public/mix-manifest.json`. Проверка: `docker exec social-app tar tzf storage/app/legacy-frontend.tar.gz` показывает 7 JS и 4 CSS. Коммита нет (`/storage/app` в `.gitignore`).
-- [ ] **0.2 [Б] Отдельная база и индекс для PHP-тестов** (4.6). Файлы: `phpunit.xml`, `tests/TestCase.php`, `Makefile` (цели `test`, `test-db-install`), `readme.md`. Проверка: `make lint`; `make test` зелёный; число строк в `users`, `dialogs`, `messages` рабочей базы до и после одинаково; с испорченным именем базы в `phpunit.xml` тесты падают на проверке из `TestCase`. Коммит: `Isolate PHP tests in a separate database and Elasticsearch index`.
-- [ ] **0.3 [Б] Базовая линия.** `make lint` и `make test` зелёные; чек-лист 4.8 (старый интерфейс) пройден, расхождения с 2.13 дописаны в 2.13. Коммита нет, только запись в журнале.
+- [x] **0.1 [Б] Резервная копия сборки старого интерфейса.** Бандлы не в git, владелец root, пересобрать их можно только на Node 14. `docker exec social-app tar czf storage/app/legacy-frontend.tar.gz public/js public/css public/images public/fonts public/mix-manifest.json`. Проверка: `docker exec social-app tar tzf storage/app/legacy-frontend.tar.gz` показывает 7 JS и 4 CSS. Коммита нет (`/storage/app` в `.gitignore`).
+- [x] **0.2 [Б] Отдельная база и индекс для PHP-тестов** (4.6). Файлы: `phpunit.xml`, `tests/TestCase.php`, `tests/Feature/{MessageIndexTest,ProfileTest}.php`, `database/factories/UserFactory.php`, `Makefile` (цели `test`, `test-db-install`), `readme.md`. Проверка: `make lint`; `make test` зелёный; число строк в `users`, `dialogs`, `messages` рабочей базы до и после одинаково; с испорченным именем базы в `phpunit.xml` тесты падают на проверке из `TestCase`. Коммит: `Isolate PHP tests in a separate database and Elasticsearch index`.
+- [ ] **0.3 [Б] Базовая линия.** `make lint` и `make test` зелёные; чек-лист 4.8 (старый интерфейс) пройден, расхождения с 2.13 дописаны в 2.13. Коммита нет, только запись в журнале. Сделано 2026-12-26: `make lint` и `make test` зелёные; запросами проверены вход, все страницы, порции диалогов и сообщений, поиск, статика. Осталось пользователю: отправка, удаление, сохранение профиля и настроек в браузере.
 
 ### Этап 1. Бэкенд: контракт API
 
@@ -691,11 +692,11 @@ make e2e                   # Playwright на https://e2e.social.local
 
 - [ ] **6.1 [Б][Ф][П] Приёмка.** Одновременно выполнено: `make check` в обоих репозиториях; `make api-check`; `make build` из закоммиченного состояния фронтенда; `make e2e`; чек-лист 4.8 пройден пользователем на `https://social.local:8443` (П9); копия из шага 0.1 на месте. Коммита нет.
 - [ ] **6.2 [Б] Переключение.** В `deploy/docker/nginx/site.conf` поменять местами порты: блок SPA — `listen 443 ssl http2 default_server`, блок старого интерфейса — `listen 8443 ssl http2`. `docker compose restart web`. `readme.md`: адрес нового интерфейса и порядок сборки. Проверка: `https://social.local` отдаёт SPA; пункты 1, 6, 7, 9, 11 чек-листа; `https://social.local:8443` — старый интерфейс (окно отката); `curl -skI https://social.local/auth/logout` отдаёт `index.html`, а не редирект Laravel. Коммит: `Switch the site to the React SPA`.
-- [ ] **6.3 [П] Наблюдение.** Пользователь работает в новом интерфейсе. Проблема — откат по разделу 6 и запись в журнал. Этап 7 — только по команде пользователя (П11).
+- [ ] **6.3 [П] Проверка после переключения.** Пользователь подтверждает, что пункты из 6.2 прошли на основном адресе. Проблема — откат по разделу 6 и запись в журнал. Иначе сразу этап 7 (решение 7.1).
 
 ### Этап 7. Удаление старого интерфейса
 
-- [ ] **7.1 [Б] Код старого интерфейса.** Удалить: `resources/src`, `resources/scss`, `resources/views/{about,auth,dialog,profile,sections}`, `resources/fonts`, `webpack.mix.js`, `package.json`, `package-lock.json`; маршруты страниц из `routes/web.php`, в том числе GET `/auth/logout`, `/profile/delete`, `/profile/restore` (B2); `app/Http/Controllers/{AboutController,DialogsController,ProfileController}.php`, `app/Http/Controllers/Auth/{LoginController,RegisterController}.php`, `app/Helpers/User/Deleted.php` и его тест (B6), `resources/views/sections/messages.blade.php` вместе с остальными шаблонами (B8), `app/Http/Middleware/{RedirectIfAuthenticated,Ajax}.php` с алиасами `guest` и `ajax` в `app/Http/Kernel.php`; ветку «email равен обфусцированному» из шага 1.6. `Authenticate` и `RedirectIfDeleted` упростить до JSON. Тесты страниц (`AuthTest`, части `ProfileTest`, `DialogsTest`, `RegisterTest`) перенести на API-эндпоинты или удалить, если случай уже покрыт в `tests/Feature/Api/`. Статика: три картинки из 3.2 перенести в `public/images` и убрать `/public/images` из `.gitignore`; остальное в `resources/images` удалить; через контейнер удалить root-файлы `public/js`, `public/css`, `public/fonts`, `public/mix-manifest.json` и лишнее в `public/images`; убрать их строки из `.gitignore`; на хосте удалить `node_modules`. `.env.example`: убрать `MIX_PUSHER_*`, `PUSHER_*`, `BROADCAST_DRIVER`. `laravel/ui` и три контроллера без маршрутов — по вопросу 4. Проверка: `php artisan route:list` показывает только `/api/*`, `/broadcasting/auth` и маршруты Scramble; новый интерфейс работает; `make e2e`. Коммит: `Remove legacy Vue frontend and Blade pages`.
+- [ ] **7.1 [Б] Код старого интерфейса.** Удалить: `resources/src`, `resources/scss`, `resources/views/{about,auth,dialog,profile,sections}`, `resources/fonts`, `webpack.mix.js`, `package.json`, `package-lock.json`; маршруты страниц из `routes/web.php`, в том числе GET `/auth/logout`, `/profile/delete`, `/profile/restore` (B2); `app/Http/Controllers/{AboutController,DialogsController,ProfileController}.php`, `app/Http/Controllers/Auth/{LoginController,RegisterController}.php`, `app/Helpers/User/Deleted.php` и его тест (B6), `resources/views/sections/messages.blade.php` вместе с остальными шаблонами (B8), `app/Http/Middleware/{RedirectIfAuthenticated,Ajax}.php` с алиасами `guest` и `ajax` в `app/Http/Kernel.php`; ветку «email равен обфусцированному» из шага 1.6. `Authenticate` и `RedirectIfDeleted` упростить до JSON. Тесты страниц (`AuthTest`, части `ProfileTest`, `DialogsTest`, `RegisterTest`) перенести на API-эндпоинты или удалить, если случай уже покрыт в `tests/Feature/Api/`. Статика: три картинки из 3.2 перенести в `public/images` и убрать `/public/images` из `.gitignore`; остальное в `resources/images` удалить; через контейнер удалить root-файлы `public/js`, `public/css`, `public/fonts`, `public/mix-manifest.json` и лишнее в `public/images`; убрать их строки из `.gitignore`; на хосте удалить `node_modules`. `.env.example`: убрать `MIX_PUSHER_*`, `PUSHER_*`, `BROADCAST_DRIVER`. `laravel/ui` и три контроллера без маршрутов удалить (решение 7.1). Проверка: `php artisan route:list` показывает только `/api/*`, `/broadcasting/auth` и маршруты Scramble; новый интерфейс работает; `make e2e`. Коммит: `Remove legacy Vue frontend and Blade pages`.
 - [ ] **7.2 [Б] Образ и установка.** `deploy/docker/app/Dockerfile`: убрать строки 7–10 (Node 14), пересобрать образ и пересоздать `app`, `queue`, `reverb`. `Makefile`: из `project-install` убрать `npm-install` и `npm-build`, добавить создание каталога сборки до `compose-up`. `readme.md`: установка двух репозиториев рядом. Проверка: `make check`; сайт и e2e работают на новом образе. Коммит: `Drop Node 14 from the app image and update install docs`.
 - [ ] **7.3 [Б] nginx.** Удалить блок старого интерфейса, `snippets/legacy.conf`, порт 8443 из compose; редиректы старых адресов 302 → 301. Проверка: `nginx -t`; пункт 11 чек-листа; `https://social.local:8443` не отвечает. Коммит: `Remove legacy nginx server and make redirects permanent`.
 - [ ] **7.4 [Б][Ф] Финальная проверка.** Поиск остатков (команда ниже) ничего не находит; `make check` в обоих репозиториях; `make e2e`; весь чек-лист 4.8; установка с нуля по `readme.md` обоих репозиториев. Удалить `storage/app/legacy-frontend.tar.gz`. Обновить этот файл. Коммит: `Update migration state`.
@@ -723,7 +724,7 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 | R7 | Переключение разом: до шага 6.2 новым интерфейсом никто не пользуется на основном адресе | тот же билд на `:8443` с рабочими данными, e2e на той же сборке, приёмка 6.1, откат за секунды |
 | R8 | Каталог `dist` создан Docker от root либо удалён и создан заново — nginx отдаёт пустоту | `mkdir` до шага 2.4; не удалять сам каталог; лечится `docker compose restart web` |
 | R9 | Сертификат самоподписанный, выпускается на 1 день при старте `web` | прокси Vite — `secure: false`, Playwright — `ignoreHTTPSErrors`; браузеру нужно исключение отдельно для 443 и 8443; `wss` перестаёт работать вместе с сайтом — перезапуск `web` |
-| R10 | Очередь: RabbitMQ остановлен или воркер держит старый код — отправка падает, индексация и события не выполняются | `restart: always`; перезапуск `queue` после правок PHP; вопрос 1 |
+| R10 | Очередь: RabbitMQ остановлен или воркер держит старый код — отправка падает, индексация и события не выполняются | `restart: always`; перезапуск `queue` после правок PHP |
 | R11 | `laravel/reverb` на PHP 8.5 не запускался `[?]` | без Reverb SPA работает, только без доставки в реальном времени: `BROADCAST_CONNECTION=log`, ключ во фронтенде пуст |
 | R12 | Стенд e2e по ошибке смотрит в рабочую БД | три независимые защиты из 4.6 и контроль числа строк |
 | R13 | Общие cookie у адресов 443, 8443 и 5173 | это задумано; выход на одном адресе разлогинивает остальные |
@@ -760,14 +761,7 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 
 ## 7. Открытые вопросы
 
-Решённое — в 7.1. Открыто:
-
-| № | Вопрос | По умолчанию |
-|---|---|---|
-| 1 | Очередь: оставить транспортом RabbitMQ (сейчас контейнер остановлен, политики перезапуска нет) или перевести на Redis, который уже работает? | RabbitMQ, как настроено; добавить `restart: always` |
-| 2 | Playwright: только Chromium или ещё Firefox и WebKit? | все восемь сценариев в Chromium; сценарии 1 и 6 — ещё в Firefox и WebKit |
-| 3 | Сколько держать старый интерфейс на `:8443` после переключения? | этап 7 начинается только по явной команде пользователя |
-| 4 | На шаге 7.1 удалить пакет `laravel/ui` и три контроллера без маршрутов (`ForgotPassword`, `ResetPassword`, `Verification`)? После удаления контроллеров входа пакет больше никто не использует | да. `public/svg`, `server.php`, `public/web.config` не трогать |
+Открытых вопросов нет, всё решённое — в 7.1.
 
 ### 7.1. Ответы пользователя (2026-12-26)
 
@@ -792,6 +786,10 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 | Тесты | модульные и 5–8 основных сценариев Playwright |
 | Смежные задачи | включить: ошибка 500 на несуществующей дате (B18), удаление кэша nginx (B27). Не включать: создание нового диалога (B29) |
 | Качество кода фронтенда | цикломатическая сложность функции не больше 10 и вложенность блоков не больше 5, как в бэкенде (`phpcs.xml`); нарушение проваливает проверку |
+| Очередь | RabbitMQ, с `restart: always` |
+| Браузеры Playwright | только Chromium |
+| Старый интерфейс после переключения | удалить сразу: этап 7 идёт за шагом 6.2 без отдельной команды, как только проверки 6.2 прошли |
+| Неиспользуемое | на шаге 7.1 удалить `laravel/ui` и контроллеры `ForgotPassword`, `ResetPassword`, `Verification`; `public/svg`, `server.php`, `public/web.config` не трогать |
 
 Не обсуждалось, действуют значения по умолчанию: две последние версии Chrome, Firefox, Safari; окружений кроме локального Docker нет.
 
@@ -806,3 +804,4 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 | 2026-12-26 | Пользователь ответил на вопросы (7.1). Выбрано отдельное SPA, разделы 3–6 помечены устаревшими до переработки. |
 | 2026-12-26 | Пользователь влил `codestyle` (`b7f7c7c`) и создал репозиторий `social-frontend`. План переписан под отдельное SPA: разделы 1 и 3–7; в анализе обновлены карта 2.14, этапы дефектов и номера строк по `b7f7c7c`. Добавлено решение о пределах сложности 10 и вложенности 5 для фронтенда. По реестрам и исходникам проверены версии, peer-зависимости всего набора npm, правила oxlint, поведение CSRF у старого клиента. Код обоих репозиториев не менялся, пакеты не устанавливались, тесты не запускались. |
 | 2026-12-26 | План проверен основной сессией: решения 7.1, ссылки на файлы, выборочно версии. Реализация не начата, работа приостановлена пользователем. |
+| 2026-12-26 | Решены оставшиеся вопросы (7.1). Запущены `elasticsearch` и `rabbitmq`. Шаг 0.1: копия сборки (7 JS, 4 CSS, 34 файла). Шаг 0.2: тесты изолированы, 65 зелёных за 5 с, рабочие БД, индекс, очередь и аватары до и после прогона одинаковы, защита в `TestCase` проверена. В плане исправлено `<env force>` → `<server>`. Шаг 0.3: старый интерфейс проверен запросами на чтение. |
