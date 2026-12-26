@@ -17,3 +17,9 @@ Social: ubuntu, nginx, postgres 19, php 8.5, elk, redis, laravel 13, git
 Tests use a separate database (`social_test`) and Elasticsearch index (`messages_test`), the working data is not touched.
 - `make test-db-install`: create the database and the index, run once and after adding migrations
 - `make test`: run all tests
+
+### API schema
+`docs/openapi.json` is generated from the code (Scramble), commit it together with API changes. Browse it at `https://social.local/docs/api`.
+- `make openapi`: regenerate the schema
+- `make openapi-check`: fail if the schema is out of date
+- `make check`: lint, tests and the schema check

@@ -19,8 +19,8 @@ use App\Models\User;
 use App\Repositories\Message\MessageRepositoryInterface;
 use App\Services\Message\DeleteService;
 use App\Services\Message\SendService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class MessagesController extends BaseApiController
@@ -59,8 +59,7 @@ class MessagesController extends BaseApiController
 
     public function chunk(ChunkRequest $request): JsonResource
     {
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->currentUser();
         $messages = $this->messageRepository->chunk($request->getDialogId(), $request->getOffset());
         $partner = $messages->first()->partner ?? $this->getPartner($request->getDialogId(), $user);
 
@@ -79,10 +78,9 @@ class MessagesController extends BaseApiController
         return new EmptyResource($request);
     }
 
-    public function send(SendRequest $request): JsonResource
+    public function send(SendRequest $request): JsonResponse
     {
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->currentUser();
 
         $message = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
 
@@ -92,7 +90,7 @@ class MessagesController extends BaseApiController
         \sort($ids);
         event(new MessageSent($message, $ids[0], $ids[1]));
 
-        return new MessageResource($message);
+        return new MessageResource($message)->response()->setStatusCode(JsonResponse::HTTP_CREATED);
     }
 
     private function getPartner(int $dialogId, User $owner): User

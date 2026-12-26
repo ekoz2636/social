@@ -8,11 +8,10 @@ use App\Http\Resources\Dialog as DialogResource;
 use App\Http\Resources\EmptyResource;
 use App\Http\Resources\User as UserResource;
 use App\Models\Dialog;
-use App\Models\User;
 use App\Repositories\Dialog\DialogRepositoryInterface;
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class DialogsController extends BaseApiController
@@ -26,8 +25,7 @@ class DialogsController extends BaseApiController
 
     public function chunk(Request $request): JsonResource
     {
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->currentUser();
 
         $offset = $request->integer('offset');
         $dialogs = $this->dialogRepository->chunk($user->id, $offset);
@@ -37,12 +35,12 @@ class DialogsController extends BaseApiController
         ]);
     }
 
+    #[BodyParameter('id', required: true, type: 'int')]
     public function delete(Request $request): JsonResource
     {
         $dialogId = (int) $request->post('id');
         $ownerId = Dialog::query()->select('owner_id')->where('id', $dialogId)->value('owner_id');
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->currentUser();
         if ($user->id !== $ownerId) {
             throw new AccessDeniedHttpException('You are not allowed to delete this dialog');
         }
@@ -52,12 +50,12 @@ class DialogsController extends BaseApiController
         return new EmptyResource($request);
     }
 
+    #[BodyParameter('id', required: true, type: 'int')]
     public function restore(Request $request): JsonResource
     {
         $dialogId = (int) $request->post('id');
         $ownerId = Dialog::withTrashed()->select('owner_id')->where('id', $dialogId)->value('owner_id');
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->currentUser();
         if ($user->id !== $ownerId) {
             throw new AccessDeniedHttpException('You are not allowed to restore this dialog');
         }

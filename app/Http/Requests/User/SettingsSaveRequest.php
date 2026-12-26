@@ -24,6 +24,7 @@ class SettingsSaveRequest extends FormRequest
     public function rules(): array
     {
         return [
+            /** @var 0|1|2 */
             'visibilityMode' => [Rule::in(\array_keys(Visibility::getVisibilityOptions()))],
             'email' => ['required', 'email'],
         ];

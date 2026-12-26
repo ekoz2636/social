@@ -31,6 +31,12 @@ class EditSaveRequest extends FormRequest
         return [
             'firstName' => 'required|string|min:2|max:255',
             'lastName' => 'required|string|max:255',
+            /** @var int|null */
+            'dayOfBirth' => 'nullable',
+            /** @var int|null */
+            'monthOfBirth' => 'nullable',
+            /** @var int|null */
+            'yearOfBirth' => 'nullable',
             'about' => 'nullable|string',
             'avatar' => "nullable|image:allow_svg|mimes:$avatarMimes|max:2048",
         ];

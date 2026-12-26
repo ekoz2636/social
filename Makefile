@@ -24,6 +24,13 @@ test-db-install:
 test:
 	@docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit
 
+openapi:
+	@docker-compose exec -T -e XDEBUG_MODE=off app php artisan scramble:export --fail-on-unknown
+
+openapi-check:
+	@docker-compose exec -T -e XDEBUG_MODE=off app sh -c 'php artisan scramble:export --fail-on-unknown --path=/tmp/openapi.json && diff -u docs/openapi.json /tmp/openapi.json' \
+		|| { echo "docs/openapi.json is out of date, run: make openapi"; exit 1; }
+
 storage-link:
 	@docker-compose exec app bash -c "php artisan storage:link"
 
@@ -52,6 +59,8 @@ phpcs:
 	@docker-compose exec app vendor/bin/phpcs
 
 lint: cs-check phpcs phpstan
+
+check: lint test openapi-check
 
 project-install: env-file compose-up composer-install env-install storage-link create-avatars-dir db-install storage-permissions npm-install npm-build
 	@echo "Project was successfully installed."

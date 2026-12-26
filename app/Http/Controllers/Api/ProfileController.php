@@ -10,18 +10,15 @@ use App\Http\Requests\User\ChangePasswordRequest;
 use App\Http\Requests\User\EditSaveRequest;
 use App\Http\Requests\User\SettingsSaveRequest;
 use App\Http\Resources\User as UserResource;
-use App\Models\User;
 use App\Repositories\User\UserRepositoryInterface;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ProfileController extends BaseApiController
 {
     public function editSave(EditSaveRequest $request, UserRepositoryInterface $userRepository): JsonResource
     {
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->currentUser();
 
         $editSaveDto = SaveDto::createFromRequest($request);
         $user = DB::transaction(fn() => $userRepository->save($user, $editSaveDto));
@@ -31,8 +28,7 @@ class ProfileController extends BaseApiController
 
     public function changePassword(ChangePasswordRequest $request, UserRepositoryInterface $userRepository): JsonResource
     {
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->currentUser();
         $user = DB::transaction(fn() => $userRepository->changePassword($user, $request->string('new_password')->toString()));
 
         return new UserResource($user);
@@ -40,8 +36,7 @@ class ProfileController extends BaseApiController
 
     public function settingsSave(SettingsSaveRequest $request, UserRepositoryInterface $userRepository): JsonResource
     {
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->currentUser();
 
         $settingsSaveDto = SettingsSaveDto::createFromRequest($request);
         $user = DB::transaction(fn() => $userRepository->saveSettings($user, $settingsSaveDto));

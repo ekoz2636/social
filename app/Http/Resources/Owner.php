@@ -7,6 +7,9 @@ namespace App\Http\Resources;
 use App\Models\User as UserModel;
 use Illuminate\Http\Request;
 
+/**
+ * @property UserModel $resource
+ */
 class Owner extends AbstractResource
 {
     /**

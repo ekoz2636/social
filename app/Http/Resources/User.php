@@ -25,8 +25,11 @@ class User extends AbstractResource
         return [
             'firstName' => $user->first_name,
             'lastName' => $user->last_name,
+            /** @var int|null */
             'dayOfBirth' => $dateOfBirth->day ?? null,
+            /** @var int|null */
             'monthOfBirth' => $dateOfBirth->month ?? null,
+            /** @var int|null */
             'yearOfBirth' => $dateOfBirth->year ?? null,
             'about' => $user->about,
             'avatar' => $user->avatar,

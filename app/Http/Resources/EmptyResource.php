@@ -6,6 +6,9 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 
+/**
+ * @property Request $resource
+ */
 class EmptyResource extends AbstractResource
 {
     /**

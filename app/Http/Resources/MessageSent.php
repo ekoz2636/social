@@ -7,6 +7,9 @@ namespace App\Http\Resources;
 use App\Models\Message as MessageModel;
 use Illuminate\Http\Request;
 
+/**
+ * @property MessageModel $resource
+ */
 class MessageSent extends AbstractResource
 {
     /**

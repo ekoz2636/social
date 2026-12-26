@@ -26,6 +26,7 @@ class ChangePasswordRequest extends FormRequest
         return [
             'password' => ['required', 'string', new MatchCurrentPassword()],
             'new_password' => ['required', 'string', 'min:6', new NotMatchCurrentPassword()],
+            /** @var string */
             'new_password_confirmation' => ['same:new_password'],
         ];
     }
