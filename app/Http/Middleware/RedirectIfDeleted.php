@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 
 class RedirectIfDeleted
@@ -27,6 +28,10 @@ class RedirectIfDeleted
     {
         /** @var User $user */
         $user = Auth::user();
+
+        if ($user->trashed() && $request->is('api/*')) {
+            return response()->json(['message' => 'The account is deleted.', 'code' => 'account_deleted'], Response::HTTP_FORBIDDEN);
+        }
 
         if ($user->trashed()
             && $request->getRequestUri() !== $this->redirectTo

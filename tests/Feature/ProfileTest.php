@@ -91,13 +91,13 @@ class ProfileTest extends TestCase
             'lastName' => 'Doe',
         ];
         $response = $userActing->post('api/profile/edit/save', $shortFirstname);
-        $response->assertSessionHasErrors(['firstName' => 'The first name must be at least 2 characters.']);
+        $response->assertJsonValidationErrors(['firstName' => 'The first name must be at least 2 characters.']);
 
         $noLastname = [
             'firstName' => 'John',
         ];
         $response = $userActing->post('api/profile/edit/save', $noLastname);
-        $response->assertSessionHasErrors(['lastName' => 'The last name field is required.']);
+        $response->assertJsonValidationErrors(['lastName' => 'The last name field is required.']);
     }
 
     /**
@@ -183,7 +183,7 @@ class ProfileTest extends TestCase
             'yearOfBirth' => $tomorrow->year,
         ];
         $response = $userActing->post('api/profile/edit/save', $dateLaterThanNow);
-        $response->assertSessionHasErrors(['date' => 'Date of birth is greater than the current date.']);
+        $response->assertJsonValidationErrors(['date' => 'Date of birth is greater than the current date.']);
     }
 
     /**
@@ -219,8 +219,8 @@ class ProfileTest extends TestCase
         ];
         $avatarMimes = \implode(', ', Avatar::MIME_TYPES);
         $response = $userActing->post('api/profile/edit/save', $notImageData);
-        $response->assertSessionHasErrors(['avatar' => 'The avatar must be an image.']);
-        $response->assertSessionHasErrors(['avatar' => "The avatar must be a file of type: $avatarMimes."]);
+        $response->assertJsonValidationErrors(['avatar' => 'The avatar must be an image.']);
+        $response->assertJsonValidationErrors(['avatar' => "The avatar must be a file of type: $avatarMimes."]);
         Storage::delete(Avatar::getAvatarRelativePath($file->hashName()));
     }
 
@@ -252,7 +252,7 @@ class ProfileTest extends TestCase
             'new_password_confirmation' => 'wrong_confirm',
         ];
         $response = $userActing->post('api/profile/settings/change-password', $falseConfirmedData);
-        $response->assertSessionHasErrors(['new_password_confirmation' => 'The new password confirmation and new password must match.']);
+        $response->assertJsonValidationErrors(['new_password_confirmation' => 'The new password confirmation and new password must match.']);
 
         $samePasswordData = [
             'password' => $currentPassword,
@@ -260,7 +260,7 @@ class ProfileTest extends TestCase
             'new_password_confirmation' => $currentPassword,
         ];
         $response = $userActing->post('api/profile/settings/change-password', $samePasswordData);
-        $response->assertSessionHasErrors(['new_password' => 'Current password is the same as new password.']);
+        $response->assertJsonValidationErrors(['new_password' => 'Current password is the same as new password.']);
 
         $wrongCurrentPasswordData = [
             'password' => 'wrong_current_123',
@@ -268,7 +268,7 @@ class ProfileTest extends TestCase
             'new_password_confirmation' => 'pass123',
         ];
         $response = $userActing->post('api/profile/settings/change-password', $wrongCurrentPasswordData);
-        $response->assertSessionHasErrors(['password' => 'Current password is incorrect.']);
+        $response->assertJsonValidationErrors(['password' => 'Current password is incorrect.']);
     }
 
     public function testChangePasswordNonStringValues(): void
@@ -284,7 +284,7 @@ class ProfileTest extends TestCase
     public function testSettingsSaveWithoutEmail(): void
     {
         $response = $this->actingAs($this->user)->post('api/profile/settings/save', ['visibilityMode' => 0]);
-        $response->assertSessionHasErrors(['email']);
+        $response->assertJsonValidationErrors(['email']);
     }
 
     public function testSettingsSave(): void
@@ -309,7 +309,7 @@ class ProfileTest extends TestCase
             'visibilityMode' => 30,
         ];
         $response = $userActing->post('api/profile/settings/save', $invalidData);
-        $response->assertSessionHasErrors([
+        $response->assertJsonValidationErrors([
             'visibilityMode' => 'The selected visibility mode is invalid.',
             'email' => 'The email must be a valid email address.',
         ]);

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 class RouteServiceProvider extends ServiceProvider
@@ -27,9 +30,17 @@ class RouteServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-
+        $this->configureRateLimiting();
 
         parent::boot();
+    }
+
+    private function configureRateLimiting(): void
+    {
+        RateLimiter::for('api', fn(Request $request): Limit => Limit::perMinute(300)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+
+        // login and registration: slows down password guessing
+        RateLimiter::for('auth', fn(Request $request): Limit => Limit::perMinute(10)->by(\mb_strtolower($request->string('email')->toString()) . '|' . $request->ip()));
     }
 
     /**
