@@ -5,7 +5,7 @@ services:
     ports:
       - 8081:80
       - 443:443
-      # the React SPA while the legacy interface is on 443
+      # the legacy interface until it is removed
       - 127.0.0.1:8444:8444
     entrypoint: ./deploy/docker/nginx/entrypoint.sh
     volumes:
