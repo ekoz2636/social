@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Auth;
 
-use App\Helpers\User\DateOfBirth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\RegisterRequest;
-use App\Models\User;
+use App\Services\User\RegisterService;
 use Illuminate\Foundation\Auth\RegistersUsers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Redirector;
@@ -32,33 +31,9 @@ class RegisterController extends Controller
     /**
      * @return RedirectResponse|Redirector
      */
-    protected function register(RegisterRequest $request)
+    protected function register(RegisterRequest $request, RegisterService $registerService)
     {
-        if (
-            $request->getDayOfBirth() !== null
-            && $request->getMonthOfBirth() !== null
-            && $request->getYearOfBirth() !== null
-        ) {
-            $dateOfBirth = DateOfBirth::getDateFormatted(
-                $request->getDayOfBirth(),
-                $request->getMonthOfBirth(),
-                $request->getYearOfBirth()
-            );
-        } else {
-            $dateOfBirth = null;
-        }
-
-        $user = new User([
-            'email' => $request->email,
-            'password' => bcrypt($request->password),
-            'first_name' => $request->firstName,
-            'last_name' => $request->lastName,
-            'date_of_birth' => $dateOfBirth,
-        ]);
-
-        $user->fillDefaultAttributes();
-        $user->save();
-
+        $user = $registerService->register($request);
         Auth::login($user);
 
         return redirect($this->redirectTo);

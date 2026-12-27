@@ -29,15 +29,32 @@ class RegisterRequest extends FormRequest
     }
 
     /**
+     * Emails are stored in lower case, so a taken email must be searched in lower case too.
+     */
+    protected function prepareForValidation(): void
+    {
+        $email = $this->input('email');
+        if (\is_string($email)) {
+            $this->merge(['email' => \mb_strtolower($email)]);
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email'],
+            'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'confirmed'],
             'firstName' => ['required', 'string', 'min:2', 'max:255'],
             'lastName' => ['required', 'string', 'max:255'],
+            /** @var int|null */
+            'dayOfBirth' => ['nullable'],
+            /** @var int|null */
+            'monthOfBirth' => ['nullable'],
+            /** @var int|null */
+            'yearOfBirth' => ['nullable'],
         ];
     }
 

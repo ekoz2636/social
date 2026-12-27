@@ -40,7 +40,11 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', fn(Request $request): Limit => Limit::perMinute(300)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
 
         // login and registration: slows down password guessing
-        RateLimiter::for('auth', fn(Request $request): Limit => Limit::perMinute(10)->by(\mb_strtolower($request->string('email')->toString()) . '|' . $request->ip()));
+        RateLimiter::for('auth', function (Request $request): Limit {
+            $email = $request->input('email');
+
+            return Limit::perMinute(10)->by((\is_string($email) ? \mb_strtolower($email) : '') . '|' . $request->ip());
+        });
     }
 
     /**

@@ -103,6 +103,21 @@ class RegisterTest extends TestCase
         $response->assertSessionHasErrors(['email' => 'The email must be a valid email address.']);
     }
 
+    public function testRegisterFailTakenEmail(): void
+    {
+        $user = User::factory()->create(['email' => 'test_unique_338822@example.com']);
+
+        $response = $this->post('auth/register', [
+            'email' => 'Test_Unique_338822@example.com',
+            'password' => '000000',
+            'password_confirmation' => '000000',
+            'firstName' => 'John',
+            'lastName' => 'Doe',
+        ]);
+        $user->forceDelete();
+        $response->assertSessionHasErrors(['email' => 'The email has already been taken.']);
+    }
+
     public function testRegisterFailPassword(): void
     {
         $postPasswordNotConfirmed = [

@@ -13,6 +13,7 @@ declare(strict_types=1);
 |
 */
 
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DialogsController;
 use App\Http\Controllers\Api\MessagesController;
 use App\Http\Controllers\Api\ProfileController;
@@ -20,6 +21,18 @@ use Illuminate\Http\Response;
 
 /** Sets the XSRF-TOKEN cookie, its value must be sent back in the X-XSRF-TOKEN header */
 Route::get('csrf-cookie', fn(): Response => response()->noContent());
+
+/** Auth routes */
+Route::middleware('throttle:auth')->group(function () {
+    Route::post('auth/login', [AuthController::class, 'login']);
+    Route::post('auth/register', [AuthController::class, 'register']);
+});
+
+/** Available to users with a deleted profile too */
+Route::middleware('auth')->group(function () {
+    Route::post('auth/logout', [AuthController::class, 'logout']);
+    Route::get('me', [AuthController::class, 'me']);
+});
 
 Route::middleware(['auth', 'deleted'])->group(function () {
     /** Profile routes */

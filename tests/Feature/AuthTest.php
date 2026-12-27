@@ -75,8 +75,9 @@ class AuthTest extends TestCase
         /** @var User $user */
         $user = User::factory()->create();
         $this->actingAs($user);
-        $response = $this->get('/auth/logout');
+        $response = $this->withSession(['secret' => 'value'])->get('/auth/logout');
         $response->assertRedirect('/');
+        $response->assertSessionMissing('secret');
         $this->assertGuest();
         $user->forceDelete();
     }

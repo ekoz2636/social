@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Helpers\User\Avatar;
 use App\Models\User as UserModel;
 use App\Utils\Email;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class User extends AbstractResource
         $dateOfBirth = isset($user->date_of_birth) ? Carbon::createFromFormat('Y-m-d', $user->date_of_birth) : null;
 
         return [
+            'id' => $user->id,
             'firstName' => $user->first_name,
             'lastName' => $user->last_name,
             /** @var int|null */
@@ -32,9 +34,10 @@ class User extends AbstractResource
             /** @var int|null */
             'yearOfBirth' => $dateOfBirth->year ?? null,
             'about' => $user->about,
-            'avatar' => $user->avatar,
+            'avatar' => $user->trashed() ? Avatar::getDeletedAvatar() : $user->avatar,
             'email' => Email::obfuscateEmail($user->email),
             'visibilityMode' => $user->visibility_mode,
+            'deletedAt' => $user->deleted_at,
         ];
     }
 }
