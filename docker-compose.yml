@@ -62,6 +62,26 @@ services:
       - elasticsearch
     restart: always
 
+  # WebSocket server, available through nginx only; restart it after changes in the PHP code too
+  reverb:
+    container_name: social-reverb
+    image: php-fpm
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    volumes:
+      - .:/social
+      - ./deploy/docker/app/php.ini:/usr/local/etc/php/php.ini
+    environment:
+      XDEBUG_MODE: "off"
+      # the default 10 KB is about 1500 Cyrillic letters in one message
+      REVERB_MAX_REQUEST_SIZE: 1000000
+    env_file:
+      - .env
+    networks:
+      - local
+    depends_on:
+      - app
+    restart: always
+
   db:
     container_name: social-postgres
     image: postgres:19

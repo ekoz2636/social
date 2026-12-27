@@ -15,6 +15,7 @@
         "ext-zlib": "*",
         "elasticsearch/elasticsearch": "^9.6",
         "laravel/framework": "^13.0",
+        "laravel/reverb": "^1.15",
         "laravel/tinker": "^3.0",
         "laravel/ui": "^4.6",
         "predis/predis": "^3.0",
