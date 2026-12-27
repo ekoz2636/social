@@ -12,3 +12,4 @@ Social: ubuntu, nginx, postgres 19, php 8.5, elk, redis, laravel 13, git
 - `make cs-check` / `make cs-fix`: PHP-CS-Fixer, code style (`.php-cs-fixer.php`)
 - `make phpcs`: PHP_CodeSniffer, cyclomatic complexity (max 10) and nesting level (max 5) only (`phpcs.xml`)
 - `make phpstan`: PHPStan level 9 with Larastan (`phpstan.neon`)
+- GitHub Actions runs these checks and the tests on every push to any branch (`.github/workflows/ci.yml`)
