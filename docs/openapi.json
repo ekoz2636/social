@@ -1172,12 +1172,15 @@
                         ]
                     },
                     "email": {
-                        "type": "string",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "format": "email"
                     }
                 },
                 "required": [
-                    "email"
+                    "visibilityMode"
                 ],
                 "title": "SettingsSaveRequest"
             },

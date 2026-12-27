@@ -6,7 +6,7 @@ namespace App\Helpers\User;
 
 class Avatar
 {
-    public const MIME_TYPES = ['jpeg', 'png', 'jpg', 'gif', 'svg'];
+    public const MIME_TYPES = ['jpeg', 'png', 'jpg', 'gif'];
 
     public static function getDefaultAvatar(): string
     {

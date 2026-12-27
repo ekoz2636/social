@@ -8,7 +8,6 @@ use App\Dto\User\SaveDto;
 use App\Dto\User\SettingsSaveDto;
 use App\Helpers\User\Avatar;
 use App\Models\User;
-use App\Utils\Email;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -41,7 +40,7 @@ class UserRepository implements UserRepositoryInterface
 
     public function saveSettings(User $user, SettingsSaveDto $settingsSaveDto): User
     {
-        if ($settingsSaveDto->getEmail() !== Email::obfuscateEmail($user->email)) {
+        if ($settingsSaveDto->getEmail() !== null) {
             $user->email = $settingsSaveDto->getEmail();
         }
 

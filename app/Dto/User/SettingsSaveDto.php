@@ -8,11 +8,11 @@ use App\Http\Requests\User\SettingsSaveRequest;
 
 class SettingsSaveDto
 {
-    private string $email;
+    private ?string $email;
 
     private int $visibilityMode;
 
-    public function __construct(string $email, int $visibilityMode)
+    public function __construct(?string $email, int $visibilityMode)
     {
         $this->email = $email;
         $this->visibilityMode = $visibilityMode;
@@ -20,10 +20,10 @@ class SettingsSaveDto
 
     public static function createFromRequest(SettingsSaveRequest $request): self
     {
-        return new self($request->string('email')->toString(), $request->integer('visibilityMode'));
+        return new self($request->getEmail(), $request->integer('visibilityMode'));
     }
 
-    public function getEmail(): string
+    public function getEmail(): ?string
     {
         return $this->email;
     }

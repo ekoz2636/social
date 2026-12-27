@@ -6,6 +6,9 @@ namespace App\Utils;
 
 class Email
 {
+    /**
+     * Hides the second half of the name and of the first domain part: test@mail.co.uk => te**@ma**.co.uk.
+     */
     public static function obfuscateEmail(string $email): ?string
     {
         $parts = explode('@', $email);
@@ -13,25 +16,18 @@ class Email
             return null;
         }
 
-        $domain = $parts[1];
-        $domainParts = explode('.', $domain);
-        if (\count($domainParts) !== 2) {
-            return null;
-        }
+        [$name, $domain] = $parts;
+        $domainParts = explode('.', $domain, 2);
+        $domainParts[0] = self::obfuscate($domainParts[0]);
 
-        $domainName = $domainParts[0];
-        $domainExt = $domainParts[1];
+        return self::obfuscate($name) . '@' . implode('.', $domainParts);
+    }
 
-        $name = $parts[0];
-        $nameLength = \strlen($name);
-        $domainNameLength = \strlen($domainName);
+    private static function obfuscate(string $value): string
+    {
+        $length = \mb_strlen($value);
+        $hiddenLength = (int) ceil($length / 2);
 
-        $nameCharsCountToObfuscate = (int) ceil($nameLength / 2);
-        $domainCharsCountToObfuscate = (int) ceil($domainNameLength / 2);
-
-        $obfuscatedName = substr($name, 0, $nameLength - $nameCharsCountToObfuscate) . str_repeat('*', $nameCharsCountToObfuscate);
-        $obfuscatedDomain = substr($domain, 0, $domainNameLength - $domainCharsCountToObfuscate) . str_repeat('*', $domainCharsCountToObfuscate) . '.' . $domainExt;
-
-        return $obfuscatedName . '@' . $obfuscatedDomain;
+        return \mb_substr($value, 0, $length - $hiddenLength) . str_repeat('*', $hiddenLength);
     }
 }

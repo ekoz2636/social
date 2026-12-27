@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\User;
 
-use App\Helpers\User\DateOfBirth;
-use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Validator;
 
 /**
  * @property string $firstName
@@ -20,6 +17,8 @@ use Illuminate\Validation\Validator;
  */
 class RegisterRequest extends FormRequest
 {
+    use HasDateOfBirth;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -56,35 +55,5 @@ class RegisterRequest extends FormRequest
             /** @var int|null */
             'yearOfBirth' => ['nullable'],
         ];
-    }
-
-    public function withValidator(Validator $validator): void
-    {
-        $validator->after(function (Validator $validator) {
-            $dayOfBirth = $this->getDayOfBirth();
-            $monthOfBirth = $this->getMonthOfBirth();
-            $yearOfBirth = $this->getYearOfBirth();
-            if ($dayOfBirth !== null && $monthOfBirth !== null && $yearOfBirth !== null) {
-                $date = DateOfBirth::getDate($dayOfBirth, $monthOfBirth, $yearOfBirth);
-                if ($date->gt(Carbon::now())) {
-                    $validator->errors()->add('date', 'Date of birth is greater than the current date.');
-                }
-            }
-        });
-    }
-
-    public function getDayOfBirth(): ?int
-    {
-        return $this->get('dayOfBirth') ? $this->integer('dayOfBirth') : null;
-    }
-
-    public function getMonthOfBirth(): ?int
-    {
-        return $this->get('monthOfBirth') ? $this->integer('monthOfBirth') : null;
-    }
-
-    public function getYearOfBirth(): ?int
-    {
-        return $this->get('yearOfBirth') ? $this->integer('yearOfBirth') : null;
     }
 }

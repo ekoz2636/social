@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
-use Carbon\Exceptions\InvalidDateException;
 use Illuminate\Foundation\Testing\WithoutMiddleware;
 use Tests\TestCase;
 
@@ -146,7 +145,7 @@ class RegisterTest extends TestCase
         ];
 
         $response = $this->post('auth/register', $postWrongDate);
-        $this->assertInstanceOf(InvalidDateException::class, $response->exception);
+        $response->assertSessionHasErrors(['date' => 'Date of birth is invalid.']);
 
         $postFutureDate = [
             'email' => 'test@example.com',

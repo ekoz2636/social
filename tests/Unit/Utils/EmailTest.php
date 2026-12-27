@@ -22,6 +22,10 @@ class EmailTest extends TestCase
 
         $obfuscatedEmail = Email::obfuscateEmail('reutyeruiteyruityeriuteyrtiuerytiuy4587435y847y4837534@yandex.ru');
         $this->assertEquals('reutyeruiteyruityeriuteyrti***************************@yan***.ru', $obfuscatedEmail);
+
+        $this->assertEquals('te**@ma**.co.uk', Email::obfuscateEmail('test@mail.co.uk'));
+        $this->assertEquals('te**@loca*****', Email::obfuscateEmail('test@localhost'));
+        $this->assertEquals('по***@exa****.com', Email::obfuscateEmail('почта@example.com'));
     }
 
     public function testObfuscateEmailError(): void

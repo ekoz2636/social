@@ -6,7 +6,6 @@ namespace Tests\Feature;
 
 use App\Helpers\User\Avatar;
 use App\Models\User;
-use Carbon\Exceptions\InvalidDateException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -172,7 +171,7 @@ class ProfileTest extends TestCase
             'yearOfBirth' => 2001,
         ];
         $response = $userActing->post('api/profile/edit/save', $februaryTooMuch);
-        $this->assertInstanceOf(InvalidDateException::class, $response->exception);
+        $response->assertJsonValidationErrors(['date' => 'Date of birth is invalid.']);
 
         $tomorrow = Carbon::tomorrow();
         $dateLaterThanNow = [
@@ -279,12 +278,6 @@ class ProfileTest extends TestCase
             'new_password_confirmation' => 1234567,
         ]);
         $response->assertJsonValidationErrors(['password', 'new_password']);
-    }
-
-    public function testSettingsSaveWithoutEmail(): void
-    {
-        $response = $this->actingAs($this->user)->post('api/profile/settings/save', ['visibilityMode' => 0]);
-        $response->assertJsonValidationErrors(['email']);
     }
 
     public function testSettingsSave(): void
