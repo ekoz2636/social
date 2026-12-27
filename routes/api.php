@@ -16,6 +16,10 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\DialogsController;
 use App\Http\Controllers\Api\MessagesController;
 use App\Http\Controllers\Api\ProfileController;
+use Illuminate\Http\Response;
+
+/** Sets the XSRF-TOKEN cookie, its value must be sent back in the X-XSRF-TOKEN header */
+Route::get('csrf-cookie', fn(): Response => response()->noContent());
 
 Route::middleware(['auth', 'deleted'])->group(function () {
     /** Profile routes */

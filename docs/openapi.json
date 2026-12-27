@@ -10,6 +10,16 @@
         }
     ],
     "paths": {
+        "/csrf-cookie": {
+            "get": {
+                "summary": "Sets the XSRF-TOKEN cookie, its value must be sent back in the X-XSRF-TOKEN header",
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    }
+                }
+            }
+        },
         "/dialogs/chunk": {
             "get": {
                 "operationId": "dialogs.chunk",
