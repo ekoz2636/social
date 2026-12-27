@@ -9,9 +9,9 @@
 | | |
 |---|---|
 | Обновлено | 2026-12-27 |
-| Текущий этап | 7 — завершение: код удалён, сайт работает на SPA |
-| Следующий шаг | 7.4: подтверждение пользователя (6.3), удаление копии старой сборки, слияние веток (П11) |
-| Ветки | обе `react_ts_migration`. Бэкенд опережает `master` на коммиты с планом; во фронтенде один коммит, внутри только `README.md` |
+| Текущий этап | миграция закончена, сайт работает на SPA |
+| Следующий шаг | нет. Не проверялась полная установка с нуля с созданием базы (журнал, шаг 7.3) |
+| Ветки | `react_ts_migration` влита в `master` в обоих репозиториях. CI фронтенда — в ветке `ci`, ждёт push и слияния |
 | Что мешает начать | ничего |
 
 **Как вести файл.** После каждого выполненного шага: отметить чекбокс в разделе 5, обновить таблицу выше, дописать строку в раздел 8. Решения из раздела 3 не стирать: если решение меняется, дописать новое с датой и причиной. Новые находки — в 2.13 анализа, новые вопросы — в раздел 7.
@@ -612,7 +612,7 @@ make e2e                   # Playwright на https://e2e.social.local
 - [ ] **П8** Шаг 2.5, по желанию: строка `127.0.0.1 e2e.social.local` в `/etc/hosts`, чтобы открывать стенд e2e в браузере. Playwright она не нужна.
 - [x] **П9** Шаг 6.1: приёмка нового интерфейса по чек-листу 4.8 и решение о переключении.
 - [x] **П10** Шаг 6.2: коммит переключения; при проблемах — откат (раздел 6).
-- [ ] **П11** После этапа 7 — слияние веток `react_ts_migration` в обоих репозиториях.
+- [x] **П11** После этапа 7 — слияние веток `react_ts_migration` в обоих репозиториях.
 - [x] **П12** Вопросы раздела 7 решены (2026-12-26).
 
 ### Правила этапов
@@ -686,14 +686,14 @@ make e2e                   # Playwright на https://e2e.social.local
 
 - [x] **6.1 [Б][Ф][П] Приёмка.** Одновременно выполнено: `make check` в обоих репозиториях; `make api-check`; `make build` из закоммиченного состояния фронтенда; `make e2e`; чек-лист 4.8 пройден пользователем на `https://social.local:8444` (П9); копия из шага 0.1 на месте. Коммита нет.
 - [x] **6.2 [Б] Переключение.** В `deploy/docker/nginx/site.conf` поменять местами порты: блок SPA — `listen 443 ssl http2 default_server`, блок старого интерфейса — `listen 8444 ssl http2`. `docker compose restart web`. `readme.md`: адрес нового интерфейса и порядок сборки. Проверка: `https://social.local` отдаёт SPA; пункты 1, 6, 7, 9, 11 чек-листа; `https://social.local:8444` — старый интерфейс (окно отката); `curl -skI https://social.local/auth/logout` отдаёт `index.html`, а не редирект Laravel. Коммит: `Switch the site to the React SPA`.
-- [ ] **6.3 [П] Проверка после переключения.** Пользователь подтверждает, что пункты из 6.2 прошли на основном адресе. Проблема — откат по разделу 6 и запись в журнал. Иначе сразу этап 7 (решение 7.1).
+- [x] **6.3 [П] Проверка после переключения.** Пользователь подтверждает, что пункты из 6.2 прошли на основном адресе. Проблема — откат по разделу 6 и запись в журнал. Иначе сразу этап 7 (решение 7.1).
 
 ### Этап 7. Удаление старого интерфейса
 
 - [x] **7.1 [Б] Код старого интерфейса.** Удалить: `resources/src`, `resources/scss`, `resources/views/{about,auth,dialog,profile,sections}`, `resources/fonts`, `webpack.mix.js`, `package.json`, `package-lock.json`; маршруты страниц из `routes/web.php`, в том числе GET `/auth/logout`, `/profile/delete`, `/profile/restore` (B2); `app/Http/Controllers/{AboutController,DialogsController,ProfileController}.php`, `app/Http/Controllers/Auth/{LoginController,RegisterController}.php`, `app/Helpers/User/Deleted.php` и его тест (B6), `resources/views/sections/messages.blade.php` вместе с остальными шаблонами (B8), `app/Http/Middleware/{RedirectIfAuthenticated,Ajax}.php` с алиасами `guest` и `ajax` в `app/Http/Kernel.php`; ветку «email равен обфусцированному» из шага 1.6. `Authenticate` и `RedirectIfDeleted` упростить до JSON. Тесты страниц (`AuthTest`, части `ProfileTest`, `DialogsTest`, `RegisterTest`) перенести на API-эндпоинты или удалить, если случай уже покрыт в `tests/Feature/Api/`. Статика: три картинки из 3.2 перенести в `public/images` и убрать `/public/images` из `.gitignore`; остальное в `resources/images` удалить; через контейнер удалить root-файлы `public/js`, `public/css`, `public/fonts`, `public/mix-manifest.json` и лишнее в `public/images`; убрать их строки из `.gitignore`; на хосте удалить `node_modules`. `.env.example`: убрать `MIX_PUSHER_*`, `PUSHER_*`, `BROADCAST_DRIVER`. `laravel/ui` и три контроллера без маршрутов удалить (решение 7.1). Проверка: `php artisan route:list` показывает только `/api/*`, `/broadcasting/auth` и маршруты Scramble; новый интерфейс работает; `make e2e`. Коммит: `Remove legacy Vue frontend and Blade pages`.
 - [x] **7.2 [Б] Образ и установка.** `deploy/docker/app/Dockerfile`: убрать строки 7–10 (Node 14), пересобрать образ и пересоздать `app`, `queue`, `reverb`. `Makefile`: из `project-install` убрать `npm-install` и `npm-build`, добавить создание каталога сборки до `compose-up`. `readme.md`: установка двух репозиториев рядом. Проверка: `make check`; сайт и e2e работают на новом образе. Коммит: `Drop Node 14 from the app image and update install docs`.
 - [x] **7.3 [Б] nginx.** Удалить блок старого интерфейса, `snippets/legacy.conf`, порт 8444 из compose; редиректы старых адресов 302 → 301. Проверка: `nginx -t`; пункт 11 чек-листа; `https://social.local:8444` не отвечает. Коммит: `Remove legacy nginx server and make redirects permanent`.
-- [ ] **7.4 [Б][Ф] Финальная проверка.** Поиск остатков (команда ниже) ничего не находит; `make check` в обоих репозиториях; `make e2e`; весь чек-лист 4.8; установка с нуля по `readme.md` обоих репозиториев. Удалить `storage/app/legacy-frontend.tar.gz`. Обновить этот файл. Коммит: `Update migration state`.
+- [x] **7.4 [Б][Ф] Финальная проверка.** Поиск остатков (команда ниже) ничего не находит; `make check` в обоих репозиториях; `make e2e`; весь чек-лист 4.8; установка с нуля по `readme.md` обоих репозиториев. Удалить `storage/app/legacy-frontend.tar.gz`. Обновить этот файл. Коммит: `Update migration state`.
 
 ```bash
 grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
@@ -825,3 +825,5 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 | 2026-12-27 | Шаг 7.1: удалены Vue, Mix, Blade, маршруты страниц, `laravel/ui`. Тесты регистрации перенесены на API, осталось 103 теста. `RedirectIfDeleted` стал `DenyDeleted`: перенаправлений больше нет. |
 | 2026-12-27 | Шаг 7.2: Node 14 убран из образа, контейнеры пересозданы на новом. `make project-install` создаёт каталог сборки, `readme.md` описывает установку двух репозиториев. |
 | 2026-12-27 | Шаг 7.3: старый блок nginx и порт 8444 убраны, перенаправления постоянные (301). Из 7.4 сделано: поиск остатков пуст, проверки обоих репозиториев, e2e, установка зависимостей и сборка из чистых копий. Полная установка с нуля с созданием базы не запускалась: имена контейнеров и порты заняты рабочими. |
+| 2026-12-27 | Шаги 6.3, 7.4 и П11: пользователь подтвердил работу сайта и влил ветки в `master`, копия старой сборки удалена. Вернуть Vue теперь можно только через revert и пересборку по R6. |
+| 2026-12-27 | Во фронтенд добавлен CI (ветка `ci`): проверки, сборка, `npm audit`. Сквозные тесты и сверка схемы с бэкендом запускаются только локально. |

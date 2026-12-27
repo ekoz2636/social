@@ -36,9 +36,9 @@ MVP 1.2:
  + перейти на React + TypeScript
  + phpstan 9 + phpcs
  + ci
- o запись сообщений в ES через очереди;
  - рефакторинг: перенести картинки в storage (AWS?)
  - online/offline;
  - прочитанные / непрочитанные сообщения;
  - friends;
  - редактирование видимости/приватности страницы (отдельная таблица);
+ - rabbitmq elasticsearch retry failed
