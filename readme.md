@@ -20,6 +20,11 @@ Tests use a separate database (`social_test`) and Elasticsearch index (`messages
 - `make test-db-install`: create the database and the index, run once and after adding migrations
 - `make test`: run all tests
 
+### Logs
+Laravel sends logs to Logstash, they are kept in the Elasticsearch indices `logstash-*`. Browse them in Kibana: `http://localhost:5601/app/discover`, data view "Logs", for example `level: ERROR`.
+- `make kibana-data-view`: create the data view (a part of `make project-install`)
+- while Logstash is unavailable, records are written to `storage/logs/logstash-fallback-*.log`
+
 ### API schema
 `docs/openapi.json` is generated from the code (Scramble), commit it together with API changes. Browse it at `https://social.local/docs/api`.
 - `make openapi`: regenerate the schema

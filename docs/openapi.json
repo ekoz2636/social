@@ -460,8 +460,11 @@
                     {
                         "name": "offset",
                         "in": "query",
+                        "description": "Elasticsearch gives only the first 10000 results, the last page of 20 starts at 9980",
                         "schema": {
-                            "type": "integer"
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9980
                         }
                     }
                 ],

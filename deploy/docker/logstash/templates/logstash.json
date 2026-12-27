@@ -1,0 +1,43 @@
+{
+  "index_patterns": ["logstash-*"],
+  "priority": 200,
+  "_meta": {
+    "description": "Default template of logstash-output-elasticsearch plus flattened \"context\" and \"extra\": their fields are arbitrary, with dynamic mapping records with conflicting types would be rejected"
+  },
+  "template": {
+    "settings": {
+      "index": {
+        "number_of_shards": 1,
+        "refresh_interval": "5s"
+      }
+    },
+    "mappings": {
+      "dynamic_templates": [
+        {
+          "message_field": {
+            "path_match": "message",
+            "match_mapping_type": "string",
+            "mapping": { "type": "text", "norms": false }
+          }
+        },
+        {
+          "string_fields": {
+            "match": "*",
+            "match_mapping_type": "string",
+            "mapping": {
+              "type": "text",
+              "norms": false,
+              "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "@version": { "type": "keyword" },
+        "context": { "type": "flattened", "ignore_above": 8191 },
+        "extra": { "type": "flattened", "ignore_above": 8191 }
+      }
+    }
+  }
+}

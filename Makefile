@@ -46,6 +46,12 @@ openapi-check:
 	@docker-compose exec -T -e XDEBUG_MODE=off app sh -c 'php artisan scramble:export --fail-on-unknown --path=/tmp/openapi.json && diff -u docs/openapi.json /tmp/openapi.json' \
 		|| { echo "docs/openapi.json is out of date, run: make openapi"; exit 1; }
 
+# the logs become available in Kibana: Discover
+kibana-data-view:
+	@docker-compose exec -T kibana curl -sS --fail-with-body --retry 30 --retry-delay 5 --retry-all-errors -o /dev/null \
+		-X POST http://localhost:5601/api/data_views/data_view -H 'kbn-xsrf: true' -H 'Content-Type: application/json' \
+		-d '{"override": true, "data_view": {"id": "logstash", "name": "Logs", "title": "logstash-*", "timeFieldName": "@timestamp"}}'
+
 storage-link:
 	@docker-compose exec app bash -c "php artisan storage:link"
 
@@ -71,5 +77,5 @@ lint: cs-check phpcs phpstan
 
 check: lint test openapi-check
 
-project-install: env-file spa-dist-dir compose-up composer-install env-install storage-link create-avatars-dir db-install storage-permissions
+project-install: env-file spa-dist-dir compose-up composer-install env-install storage-link create-avatars-dir db-install storage-permissions kibana-data-view
 	@echo "Project was successfully installed."

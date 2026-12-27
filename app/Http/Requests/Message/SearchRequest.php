@@ -24,7 +24,8 @@ class SearchRequest extends FormRequest
         return [
             'dialogId' => ['required', 'integer'],
             'text' => ['required', 'string'],
-            'offset' => ['integer'],
+            // Elasticsearch gives only the first 10000 results, the last page of 20 starts at 9980
+            'offset' => ['integer', 'min:0', 'max:9980'],
         ];
     }
 
