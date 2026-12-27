@@ -1,11 +1,4 @@
-/node_modules
-/public/hot
 /public/storage
-/public/css
-/public/fonts
-/public/images
-/public/js
-/public/mix-manifest.json
 /storage/app
 /storage/*.key
 /vendor
@@ -14,7 +7,5 @@
 /.vagrant
 Homestead.json
 Homestead.yaml
-npm-debug.log
-yarn-error.log
 .env
 .phpunit.result.cache

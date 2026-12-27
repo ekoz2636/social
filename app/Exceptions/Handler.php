@@ -20,10 +20,10 @@ class Handler extends ExceptionHandler
     }
 
     /**
-     * API clients get JSON errors even if they do not send the "Accept" header.
+     * There are no pages, so errors are always JSON, even without the "Accept" header.
      */
     protected function shouldReturnJson($request, Throwable $e): bool
     {
-        return $request->is('api/*') || parent::shouldReturnJson($request, $e);
+        return true;
     }
 }

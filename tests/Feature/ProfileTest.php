@@ -30,27 +30,6 @@ class ProfileTest extends TestCase
         parent::tearDown();
     }
 
-    public function testProfile(): void
-    {
-        $userActing = $this->actingAs($this->user);
-        $response = $userActing->get('/profile/view');
-        $response->assertViewIs('profile.index');
-    }
-
-    public function testProfileNonNumericId(): void
-    {
-        $this->actingAs($this->user)->get('/profile/view?id=abc')->assertNotFound();
-    }
-
-    public function testProfileDeleted(): void
-    {
-        $this->user->delete();
-        $userActing = $this->actingAs($this->user);
-        $response = $userActing->get('/profile/view');
-        $response->assertSee('Deleted account');
-        $response->assertSee('The page was deleted.');
-    }
-
     public function testDelete(): void
     {
         $this->user->delete();

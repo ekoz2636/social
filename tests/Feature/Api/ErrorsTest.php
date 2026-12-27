@@ -46,16 +46,6 @@ class ErrorsTest extends TestCase
             ->assertExactJson(['message' => 'The account is deleted.', 'code' => 'account_deleted']);
     }
 
-    public function testDeletedUserIsStillRedirectedOnPages(): void
-    {
-        $this->actingAs($this->deletedUser)->get('/dialogs')->assertRedirect('/profile/view');
-    }
-
-    public function testGuestIsStillRedirectedOnPages(): void
-    {
-        $this->get('/dialogs')->assertRedirect(route('login'));
-    }
-
     public function testValidation(): void
     {
         $this->actingAs($this->user)->get('/api/messages/chunk')
@@ -65,7 +55,9 @@ class ErrorsTest extends TestCase
 
     public function testUnknownRoute(): void
     {
-        $this->get('/api/unknown')->assertNotFound()->assertJsonStructure(['message']);
+        foreach (['/api/unknown', '/', '/dialogs'] as $url) {
+            $this->get($url)->assertNotFound()->assertJsonStructure(['message']);
+        }
     }
 
     public function testRateLimitIsCountedPerUser(): void

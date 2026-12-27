@@ -2,16 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature;
+namespace Tests\Feature\Api;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\WithoutMiddleware;
 use Tests\TestCase;
 
 class RegisterTest extends TestCase
 {
-    use WithoutMiddleware;
-
     public function testRegister(): void
     {
         $post = [
@@ -22,9 +19,8 @@ class RegisterTest extends TestCase
             'lastName' => 'Doe',
         ];
 
-        $response = $this->post('auth/register', $post);
-        $response->assertSessionHasNoErrors();
-        $response->assertRedirect('/profile/view');
+        $response = $this->post('/api/auth/register', $post);
+        $response->assertCreated();
         $user = User::query()->where(['email' => $post['email']])->firstOrFail();
         $user->forceDelete();
     }
@@ -45,9 +41,8 @@ class RegisterTest extends TestCase
             'yearOfBirth' => 2000,
         ];
 
-        $response = $this->post('auth/register', $post);
-        $response->assertSessionHasNoErrors();
-        $response->assertRedirect('/profile/view');
+        $response = $this->post('/api/auth/register', $post);
+        $response->assertCreated();
         $user = User::query()->where(['email' => $post['email']])->firstOrFail();
         $user->forceDelete();
     }
@@ -62,8 +57,8 @@ class RegisterTest extends TestCase
             'lastName' => 'Doe',
         ];
 
-        $response = $this->post('auth/register', $postShortFirstname);
-        $response->assertSessionHasErrors(['firstName' => 'The first name must be at least 2 characters.']);
+        $response = $this->post('/api/auth/register', $postShortFirstname);
+        $response->assertJsonValidationErrors(['firstName' => 'The first name must be at least 2 characters.']);
 
         $postNoFirstname = [
             'email' => 'test@example.com',
@@ -71,8 +66,8 @@ class RegisterTest extends TestCase
             'password_confirmation' => '000000',
             'lastName' => 'Doe',
         ];
-        $response = $this->post('auth/register', $postNoFirstname);
-        $response->assertSessionHasErrors(['firstName' => 'The first name field is required.']);
+        $response = $this->post('/api/auth/register', $postNoFirstname);
+        $response->assertJsonValidationErrors(['firstName' => 'The first name field is required.']);
     }
 
     public function testRegisterFailLastname(): void
@@ -84,8 +79,8 @@ class RegisterTest extends TestCase
             'firstName' => 'J',
         ];
 
-        $response = $this->post('auth/register', $postNoLastname);
-        $response->assertSessionHasErrors(['lastName' => 'The last name field is required.']);
+        $response = $this->post('/api/auth/register', $postNoLastname);
+        $response->assertJsonValidationErrors(['lastName' => 'The last name field is required.']);
     }
 
     public function testRegisterFailEmail(): void
@@ -98,15 +93,15 @@ class RegisterTest extends TestCase
             'lastName' => 'Doe',
         ];
 
-        $response = $this->post('auth/register', $postWrongEmail);
-        $response->assertSessionHasErrors(['email' => 'The email must be a valid email address.']);
+        $response = $this->post('/api/auth/register', $postWrongEmail);
+        $response->assertJsonValidationErrors(['email' => 'The email must be a valid email address.']);
     }
 
     public function testRegisterFailTakenEmail(): void
     {
         $user = User::factory()->create(['email' => 'test_unique_338822@example.com']);
 
-        $response = $this->post('auth/register', [
+        $response = $this->post('/api/auth/register', [
             'email' => 'Test_Unique_338822@example.com',
             'password' => '000000',
             'password_confirmation' => '000000',
@@ -114,7 +109,7 @@ class RegisterTest extends TestCase
             'lastName' => 'Doe',
         ]);
         $user->forceDelete();
-        $response->assertSessionHasErrors(['email' => 'The email has already been taken.']);
+        $response->assertJsonValidationErrors(['email' => 'The email has already been taken.']);
     }
 
     public function testRegisterFailPassword(): void
@@ -127,8 +122,8 @@ class RegisterTest extends TestCase
             'lastName' => 'Doe',
         ];
 
-        $response = $this->post('auth/register', $postPasswordNotConfirmed);
-        $response->assertSessionHasErrors(['password' => 'The password confirmation does not match.']);
+        $response = $this->post('/api/auth/register', $postPasswordNotConfirmed);
+        $response->assertJsonValidationErrors(['password' => 'The password confirmation does not match.']);
     }
 
     public function testRegisterFailDateOfBirth(): void
@@ -144,8 +139,8 @@ class RegisterTest extends TestCase
             'yearOfBirth' => 2020,
         ];
 
-        $response = $this->post('auth/register', $postWrongDate);
-        $response->assertSessionHasErrors(['date' => 'Date of birth is invalid.']);
+        $response = $this->post('/api/auth/register', $postWrongDate);
+        $response->assertJsonValidationErrors(['date' => 'Date of birth is invalid.']);
 
         $postFutureDate = [
             'email' => 'test@example.com',
@@ -158,7 +153,7 @@ class RegisterTest extends TestCase
             'yearOfBirth' => 2120,
         ];
 
-        $response = $this->post('auth/register', $postFutureDate);
-        $response->assertSessionHasErrors(['date' => 'Date of birth is greater than the current date.']);
+        $response = $this->post('/api/auth/register', $postFutureDate);
+        $response->assertJsonValidationErrors(['date' => 'Date of birth is greater than the current date.']);
     }
 }

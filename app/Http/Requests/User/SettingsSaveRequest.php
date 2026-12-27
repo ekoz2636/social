@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Requests\User;
 
 use App\Helpers\User\Visibility;
-use App\Models\User;
-use App\Utils\Email;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -22,18 +20,14 @@ class SettingsSaveRequest extends FormRequest
     }
 
     /**
-     * An empty email means "do not change it". The legacy form sends the obfuscated current email in this case.
+     * An empty email means "do not change it".
      */
     protected function prepareForValidation(): void
     {
         $email = $this->input('email');
-        if (!\is_string($email)) {
-            return;
+        if (\is_string($email)) {
+            $this->merge(['email' => \mb_strtolower($email)]);
         }
-
-        /** @var User $user */
-        $user = Auth::user();
-        $this->merge(['email' => $email === Email::obfuscateEmail($user->email) ? null : \mb_strtolower($email)]);
     }
 
     /**

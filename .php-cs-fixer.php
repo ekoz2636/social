@@ -8,7 +8,7 @@ use PhpCsFixer\Runner\Parallel\ParallelConfigFactory;
 
 $finder = new Finder()
     ->in(__DIR__)
-    ->exclude(['bootstrap/cache', 'node_modules', 'resources/views', 'storage', 'vendor'])
+    ->exclude(['bootstrap/cache', 'storage', 'vendor'])
     ->ignoreDotFiles(false)
     ->notPath('#^\.worktrees/#')
     ->name('*.php')

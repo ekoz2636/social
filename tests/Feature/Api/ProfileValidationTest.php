@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature\Api;
 
 use App\Models\User;
-use App\Utils\Email;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -79,7 +78,7 @@ class ProfileValidationTest extends TestCase
 
     public function testEmailIsNotChangedWithoutNewValue(): void
     {
-        foreach ([[], ['email' => ''], ['email' => null], ['email' => Email::obfuscateEmail(self::EMAIL)], ['email' => self::EMAIL]] as $data) {
+        foreach ([[], ['email' => ''], ['email' => null], ['email' => self::EMAIL]] as $data) {
             $this->post('/api/profile/settings/save', $data + ['visibilityMode' => 1])
                 ->assertOk()
                 ->assertJsonPath('data.visibilityMode', 1);

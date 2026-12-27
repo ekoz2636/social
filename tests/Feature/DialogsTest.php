@@ -79,26 +79,6 @@ class DialogsTest extends TestCase
         parent::tearDown();
     }
 
-    public function testList(): void
-    {
-        $response = $this->userActing->get('/dialogs');
-        $response->assertOk();
-        $response->assertViewIs('dialog.list');
-
-    }
-
-    public function testView(): void
-    {
-        $response = $this->userActing->get('/dialog?id=' . $this->dialog->id);
-        $response->assertOk();
-        $response->assertViewIs('dialog.view');
-    }
-
-    public function testViewNonNumericId(): void
-    {
-        $this->userActing->get('/dialog?id=abc')->assertNotFound();
-    }
-
     public function testChunk(): void
     {
         $response = $this->userActing->get('/api/dialogs/chunk');
