@@ -42,6 +42,26 @@ services:
     restart:
       always
 
+  # runs the PHP code from memory: restart it after changes (docker compose restart queue)
+  queue:
+    container_name: social-queue
+    image: php-fpm
+    command: php artisan queue:work --queue=default,messageAddToIndex,messagesDeleteFromIndex --tries=3
+    volumes:
+      - .:/social
+      - ./deploy/docker/app/php.ini:/usr/local/etc/php/php.ini
+    environment:
+      XDEBUG_MODE: "off"
+    env_file:
+      - .env
+    networks:
+      - local
+    depends_on:
+      - app
+      - rabbitmq
+      - elasticsearch
+    restart: always
+
   db:
     container_name: social-postgres
     image: postgres:19
@@ -83,6 +103,7 @@ services:
       - 15672:15672
     networks:
       - local
+    restart: always
 
   elasticsearch:
     container_name: social-elasticsearch
@@ -99,6 +120,7 @@ services:
       discovery.type: single-node
     networks:
       - local
+    restart: always
 
   logstash:
     container_name: social-logstash

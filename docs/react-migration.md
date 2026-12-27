@@ -9,10 +9,10 @@
 | | |
 |---|---|
 | Обновлено | 2026-12-27 |
-| Текущий этап | 2 — инфраструктура бэкенда. Шаг 2.1 выполнен |
-| Следующий шаг | 2.2 |
+| Текущий этап | 2 — инфраструктура бэкенда. Шаги 2.1–2.2 выполнены |
+| Следующий шаг | 2.3 |
 | Ветки | обе `react_ts_migration`. Бэкенд опережает `master` на коммиты с планом; во фронтенде один коммит, внутри только `README.md` |
-| Что мешает начать | ничего. После перезагрузки хоста `elasticsearch` и `rabbitmq` нужно запускать вручную (до шага 2.2) |
+| Что мешает начать | ничего |
 
 **Как вести файл.** После каждого выполненного шага: отметить чекбокс в разделе 5, обновить таблицу выше, дописать строку в раздел 8. Решения из раздела 3 не стирать: если решение меняется, дописать новое с датой и причиной. Новые находки — в 2.13 анализа, новые вопросы — в раздел 7.
 
@@ -26,7 +26,7 @@
 **Ограничения среды** (действуют для всех сессий, пока пользователь не отменил):
 - PHP есть только в контейнере `social-app`. Команды: `docker exec -e XDEBUG_MODE=off social-app php artisan …`.
 - На хосте Node 18.19.1 — для Vite 8 не годится `[✔]`. Node запускать только в контейнере `node` из compose фронтенда (шаг 3.1).
-- `elasticsearch` и `rabbitmq` запущены 2026-12-26; политики перезапуска у них нет, после перезагрузки хоста они не поднимаются: `docker compose up -d elasticsearch rabbitmq`. `logstash` и `kibana` остановлены и для миграции не нужны.
+- `queue`, `rabbitmq`, `elasticsearch` поднимаются сами (`restart: always`, шаг 2.2). У RabbitMQ нет тома: пересоздание контейнера теряет задания, поэтому сначала дать воркеру разобрать очередь. `logstash` и `kibana` для миграции не нужны.
 - PHP-тесты изолированы (шаг 0.2): база `social_test`, индекс `messages_test`, подставной диск. Запускать `make test`; с рабочими данными они падают на проверке в `tests/TestCase.php`.
 - Секреты из `.env` не печатать и не записывать. Файл `.env` правит только пользователь. Имя пользователя, почту, название проекта во внешние сервисы не отправлять.
 - Решениями 7.1 разрешены без отдельного согласия: сервисы compose `queue`, `reverb`, `app-e2e`; `composer require` пакетов `dedoc/scramble` и `laravel/reverb`; создание баз `social_test`, `social_e2e` и индексов `messages_test`, `messages_e2e`. Любое другое изменение контейнеров и данных — с согласия пользователя.
@@ -648,7 +648,7 @@ make e2e                   # Playwright на https://e2e.social.local
 ### Этап 2. Бэкенд: инфраструктура
 
 - [x] **2.1 [Б] Убрать кэш nginx (B27).** Из `deploy/docker/nginx/site.conf` удалить `fastcgi_cache_path`, `fastcgi_cache_key` (строки 2–3 и комментарий в строке 1), `fastcgi_ignore_headers`, `fastcgi_cache`, `fastcgi_cache_valid` (строки 67–69). `docker compose restart web`. Проверка: `docker exec social-nginx nginx -t`; старый интерфейс открывается. Коммит: `Remove FastCGI cache from nginx`.
-- [ ] **2.2 [Б] Воркер очереди (B4).** Сервис `queue` (4.4), `restart: always` для `rabbitmq`. До запуска посмотреть, сколько заданий накопилось (`docker compose exec rabbitmq rabbitmqctl list_queues`): воркер выполнит их все, индексация от повтора не страдает. Проверка: отправленное в старом интерфейсе сообщение находится поиском; `docker compose logs queue` показывает выполненные задания индексации. Задания рассылки событий до шага 2.3 падают (ключ Pusher пуст) — шаги 2.2 и 2.3 делать подряд. Коммит: `Add queue worker service`.
+- [x] **2.2 [Б] Воркер очереди (B4).** Сервис `queue` (4.4), `restart: always` для `rabbitmq`. До запуска посмотреть, сколько заданий накопилось (`docker compose exec rabbitmq rabbitmqctl list_queues`): воркер выполнит их все, индексация от повтора не страдает. Проверка: отправленное в старом интерфейсе сообщение находится поиском; `docker compose logs queue` показывает выполненные задания индексации. Задания рассылки событий до шага 2.3 падают (ключ Pusher пуст) — шаги 2.2 и 2.3 делать подряд. Коммит: `Add queue worker service`.
 - [ ] **2.3 [Б] Reverb (B4).** `composer require laravel/reverb:^1.15`; команду `reverb:install` не запускать; `config/reverb.php` публиковать, только если значений пакета по умолчанию не хватит `[?]`; `config/broadcasting.php`: соединение `reverb` по образцу `vendor/laravel/framework/config/broadcasting.php`, `default` — `env('BROADCAST_CONNECTION', env('BROADCAST_DRIVER', 'null'))`, чтобы до правки `.env` ничего не изменилось; сервис `reverb`; `.env.example`: переменные из 4.4 со значением открытого ключа. Проксирование WebSocket через nginx добавляет шаг 2.4. Пользователь — П6, затем `docker compose up -d app queue reverb`. Проверка: `docker compose logs reverb` — сервер слушает 8080; после отправки сообщения в логе `queue` нет упавших заданий; тест на имя канала события. Полная проверка доставки — шаг 4.7. Коммит: `Add Laravel Reverb broadcasting`.
 - [ ] **2.4 [Б] Адрес для SPA в nginx.** Сниппеты `common.conf`, `security-headers.conf`, `legacy.conf`, `spa.conf`, `reverb.conf` (подключён в оба блока); `site.conf` с блоками SPA (8443) и старого интерфейса (443); в compose у `web` — порт 8443, том `/spa`, каталог сниппетов, алиасы сети. До пересоздания контейнера: `mkdir -p ../social-frontend/dist`. Затем `docker compose up -d web`. Проверка: `nginx -t`; `https://social.local` — старый интерфейс без изменений; `curl -sk https://social.local:8443/api/me` → 401 JSON; `curl -skI 'https://social.local:8443/profile/view?id=5'` → 302 на `/profile/5`; `/dialog?id=12` → `/dialogs/12`; аватар по `https://social.local:8443/storage/…` отдаётся. Коммит: `Add SPA preview server to nginx`.
 - [ ] **2.5 [Б] Стенд e2e.** Сервис `app-e2e`, блок `server` для `e2e.social.local`, база `social_e2e`; `app/Console/Commands/E2e/Reset.php` (`e2e:reset` с отказом вне стенда), `database/seeders/E2eSeeder.php` (набор из 4.6), цели `e2e-up`, `e2e-reset`, `e2e-down` в `Makefile`, тест на отказ. Проверка: `docker compose exec app php artisan e2e:reset` в рабочем контейнере отказывается; после `make e2e-up` число строк в рабочих таблицах прежнее; `curl -sk --resolve e2e.social.local:443:127.0.0.1 https://e2e.social.local/api/me` → 401; вход сид-пользователем через `curl` проходит. Коммит: `Add isolated e2e environment with seed data`.
@@ -806,3 +806,4 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 | 2026-12-27 | Шаг 1.6: несуществующая дата — 422 (`HasDateOfBirth`), SVG запрещён по содержимому файла (загруженных SVG нет: 368 jpg на диске, в БД jpg и png), email в настройках необязателен и уникален, обфускация не ломается на доменах из трёх частей и кириллице. Сверх плана: `visibilityMode` обязателен, иначе запрос без него молча делал профиль невидимым. Старая форма настроек проверена на живом сайте. |
 | 2026-12-27 | Шаг 1.7: `GET /api/dialogs/{id}` с именем канала; имя считает только `Dialog::getChannelName()`, им же пользуется событие `MessageSent` (теперь принимает диалог отправителя). 110 тестов. Этап 1 закончен: в `docs/openapi.json` весь контракт 4.2. |
 | 2026-12-27 | Шаг 2.1: кэш FastCGI удалён из nginx, старый интерфейс и API отвечают как раньше. |
+| 2026-12-27 | Шаг 2.2: сервис `queue`, `restart: always` у `queue`, `rabbitmq`, `elasticsearch`. Накопленные задания выполнены до пересоздания RabbitMQ (тома у него нет, пересоздание теряет очередь); 4 сообщения, чьи задания потерялись раньше, проиндексированы, индекс = БД (93118). Рассылка событий падает до правки `.env` (П6). |
