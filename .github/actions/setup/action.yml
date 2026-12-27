@@ -1,0 +1,18 @@
+name: Setup PHP and Composer dependencies
+description: Installs PHP 8.5 with the project extensions and the packages from composer.lock
+runs:
+  using: composite
+  steps:
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.5'
+        extensions: calendar, curl, gd, mbstring, pcntl, pdo_pgsql, sockets, zip, zlib
+        coverage: none
+        tools: composer:v2
+    - uses: actions/cache@v6
+      with:
+        path: ~/.cache/composer
+        key: composer-${{ hashFiles('composer.lock') }}
+        restore-keys: composer-
+    - run: composer install --no-interaction --no-progress --prefer-dist
+      shell: bash
