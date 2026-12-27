@@ -49,15 +49,23 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 30
     env:
       LOG_CHANNEL: stderr
-      BROADCAST_DRIVER: log
+      BROADCAST_CONNECTION: log
       DB_HOST: 127.0.0.1
       DB_DATABASE: social_test
       DB_USERNAME: social
       DB_PASSWORD: secret
       ELASTICSEARCH_HOST: http://127.0.0.1:9200
+      ELASTICSEARCH_MESSAGES_INDEX: messages_test
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: cp .env.example .env && php artisan key:generate --force
       - run: php artisan migrate --force
+      - run: php artisan elasticsearch:createIndex
       - run: vendor/bin/phpunit
+      # here and not in "lint", because Scramble reads the column types from the migrated database
+      - name: Check that docs/openapi.json is up to date
+        if: ${{ !cancelled() }}
+        run: |
+          php artisan scramble:export --fail-on-unknown --path="$RUNNER_TEMP/openapi.json"
+          diff -u docs/openapi.json "$RUNNER_TEMP/openapi.json"
