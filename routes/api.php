@@ -32,10 +32,14 @@ Route::middleware('throttle:auth')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('auth/logout', [AuthController::class, 'logout']);
     Route::get('me', [AuthController::class, 'me']);
+    Route::post('profile/restore', [ProfileController::class, 'restore']);
 });
 
 Route::middleware(['auth', 'deleted'])->group(function () {
     /** Profile routes */
+    // the length limit keeps the id within bigint
+    Route::get('profiles/{id}', [ProfileController::class, 'show'])->where('id', '[0-9]{1,18}');
+    Route::post('profile/delete', [ProfileController::class, 'delete']);
     Route::post('profile/edit/save', [ProfileController::class, 'editSave']);
     Route::post('profile/settings/save', [ProfileController::class, 'settingsSave']);
     Route::post('profile/settings/change-password', [ProfileController::class, 'changePassword']);
