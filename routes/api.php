@@ -46,6 +46,7 @@ Route::middleware(['auth', 'deleted'])->group(function () {
 
     /** Dialogs routes */
     Route::get('dialogs/chunk', [DialogsController::class, 'chunk']);
+    Route::get('dialogs/{id}', [DialogsController::class, 'show'])->where('id', '[0-9]{1,18}');
 
     Route::post('dialogs/delete', [DialogsController::class, 'delete']);
     Route::post('dialogs/restore', [DialogsController::class, 'restore']);

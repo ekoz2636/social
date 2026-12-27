@@ -78,4 +78,16 @@ class Dialog extends Model
             ->orderByDesc('created_at')
             ->orderByDesc('id');
     }
+
+    /**
+     * Both copies of a dialog share one channel. There is no channel until the partner gets their copy.
+     */
+    public function getChannelName(): ?string
+    {
+        if ($this->partner_dialog_id === null) {
+            return null;
+        }
+
+        return \sprintf('dialog.%d.%d', min($this->id, $this->partner_dialog_id), max($this->id, $this->partner_dialog_id));
+    }
 }

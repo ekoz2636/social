@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Events;
 
 use App\Http\Resources\MessageSent as MessageSentResource;
+use App\Models\Dialog;
 use App\Models\Message;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -20,27 +21,26 @@ class MessageSent implements ShouldBroadcast
 
     public MessageSentResource $receiverMessage;
 
-    private int $dialogIdOne;
+    private string $channel;
 
-    private int $dialogIdTwo;
-
-    public function __construct(Message $ownerMessage, int $dialogIdOne, int $dialogIdTwo)
+    /**
+     * @param Dialog $dialog dialog of the sender
+     */
+    public function __construct(Dialog $dialog)
     {
-        $this->dialogIdOne = $dialogIdOne;
-        $this->dialogIdTwo = $dialogIdTwo;
+        $this->channel = $dialog->getChannelName() ?? throw new \LogicException("Dialog {$dialog->id} has no partner dialog");
 
-        $receiverDialogId = $ownerMessage->dialog_id === $dialogIdTwo ? $dialogIdOne : $dialogIdTwo;
         $receiverMessage = Message::query()
-            ->where(['dialog_id' => $receiverDialogId])
+            ->where(['dialog_id' => $dialog->partner_dialog_id])
             ->orderByDesc('id')
             ->firstOrFail(['id', 'dialog_id', 'owner_id', 'text', 'created_at']);
 
         $this->receiverMessage = new MessageSentResource($receiverMessage);
     }
 
-    public function broadcastOn()
+    public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel("dialog.$this->dialogIdOne.$this->dialogIdTwo");
+        return new PrivateChannel($this->channel);
     }
 
     public function broadcastAs(): string

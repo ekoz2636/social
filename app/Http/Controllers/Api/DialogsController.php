@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Resources\Dialog as DialogResource;
+use App\Http\Resources\DialogDetails;
 use App\Http\Resources\EmptyResource;
 use App\Http\Resources\User as UserResource;
 use App\Models\Dialog;
 use App\Repositories\Dialog\DialogRepositoryInterface;
 use Dedoc\Scramble\Attributes\BodyParameter;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -33,6 +36,18 @@ class DialogsController extends BaseApiController
         return DialogResource::collection($dialogs)->additional([
             'owner' => (new UserResource($user)),
         ]);
+    }
+
+    public function show(int $id): JsonResource
+    {
+        $dialog = Dialog::query()->findOrFail($id);
+        if ($dialog->owner_id !== $this->currentUser()->id) {
+            throw new AccessDeniedHttpException('You are not allowed to view this dialog');
+        }
+
+        $dialog->load(['partner' => fn(Relation $query) => $query->withoutGlobalScope(SoftDeletingScope::class)]);
+
+        return new DialogDetails($dialog);
     }
 
     #[BodyParameter('id', required: true, type: 'int')]
