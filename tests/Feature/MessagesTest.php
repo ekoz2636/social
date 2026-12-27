@@ -12,6 +12,7 @@ use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\Response\Elasticsearch;
 use Elastic\Transport\Exception\NoNodeAvailableException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -142,6 +143,47 @@ class MessagesTest extends TestCase
             'id' => $this->partnerMessage->id,
             'text' => $this->partnerMessage->text,
         ]);
+    }
+
+    /**
+     * The client takes a page shorter than 20 as the last one, so deleted messages must not take places in it.
+     *
+     * @depends testSearchToolConnection
+     */
+    public function testSearchPageIsFullAfterIndexIsCreatedWithDeletedMessages(): void
+    {
+        $attributes = [
+            'dialog_id' => $this->dialog->id,
+            'owner_id' => $this->user->id,
+            'partner_id' => $this->partner->id,
+            'text' => 'wombat',
+        ];
+        $active = Message::factory()->count(20)->create([...$attributes, 'created_at' => now()->subDay(), 'deleted_at' => null]);
+        $deleted = Message::factory()->count(5)->create([...$attributes, 'created_at' => now(), 'deleted_at' => now()]);
+
+        try {
+            $this->assertSame(0, Artisan::call('elasticsearch:createIndex'));
+
+            $response = $this->userActing->get("/api/messages/search?dialogId={$this->dialog->id}&text=wombat");
+            $response->assertOk();
+            $this->assertEqualsCanonicalizing($active->pluck('id')->all(), $response->json('data.*.id'));
+        } finally {
+            $ids = \array_values($active->concat($deleted)->map(static fn(Message $message): int => $message->id)->all());
+            DB::table(new Message()->getTable())->whereIn('id', $ids)->delete();
+            $this->app->make(MessageIndex::class)->delete($ids);
+        }
+    }
+
+    /**
+     * Elasticsearch rejects such offsets.
+     */
+    public function testSearchOffsetIsLimited(): void
+    {
+        $url = "/api/messages/search?dialogId={$this->dialog->id}&text=long&offset=";
+
+        $this->userActing->get($url . '-1')->assertUnprocessable()->assertJsonValidationErrors('offset');
+        $this->userActing->get($url . '9981')->assertUnprocessable()->assertJsonValidationErrors('offset');
+        $this->userActing->get($url . '9980')->assertOk();
     }
 
     public function testChunk(): void
