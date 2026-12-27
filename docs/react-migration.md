@@ -9,8 +9,8 @@
 | | |
 |---|---|
 | Обновлено | 2026-12-27 |
-| Текущий этап | 2 — инфраструктура бэкенда. Шаги 2.1–2.3 выполнены; ждём П6 (ключи Reverb в `.env`), остальному не мешает |
-| Следующий шаг | 2.4 |
+| Текущий этап | 2 — инфраструктура бэкенда. Шаги 2.1–2.4 выполнены; ждём П6 (ключи Reverb в `.env`), остальному не мешает |
+| Следующий шаг | 2.5 |
 | Ветки | обе `react_ts_migration`. Бэкенд опережает `master` на коммиты с планом; во фронтенде один коммит, внутри только `README.md` |
 | Что мешает начать | ничего |
 
@@ -101,11 +101,11 @@
 | Адрес | Что отдаёт | Данные |
 |---|---|---|
 | `https://social.local` | до шага 6.2 — старый интерфейс, после — SPA | рабочая БД |
-| `https://social.local:8443` | до шага 6.2 — сборка SPA из `social-frontend/dist`, после — старый интерфейс на время окна отката | рабочая БД |
+| `https://social.local:8444` | до шага 6.2 — сборка SPA из `social-frontend/dist`, после — старый интерфейс на время окна отката | рабочая БД |
 | `http://social.local:5173` | dev-сервер Vite с HMR, запросы к бэкенду проксирует на `https://social.local` | рабочая БД |
 | `https://e2e.social.local` | та же сборка SPA | база `social_e2e`, только для Playwright |
 
-Первые три адреса — один хост, cookie у них общие: порт на cookie не влияет, вход на `:443` действует и на `:8443`, старый и новый интерфейс можно сравнивать под одной сессией. Между `http://…:5173` и `https://…` cookie без `Secure` по стандарту тоже общие; если браузер привязывает cookie к схеме, у dev-сервера будет своя сессия — работе это не мешает `[?]`.
+Первые три адреса — один хост, cookie у них общие: порт на cookie не влияет, вход на `:443` действует и на `:8444`, старый и новый интерфейс можно сравнивать под одной сессией. Между `http://…:5173` и `https://…` cookie без `Secure` по стандарту тоже общие; если браузер привязывает cookie к схеме, у dev-сервера будет своя сессия — работе это не мешает `[?]`.
 
 Старые и новые адреса страниц:
 
@@ -124,7 +124,7 @@
 | POST `/auth/authenticate`, `/auth/register` | `POST /api/auth/login`, `/api/auth/register` | то же |
 | несуществующий адрес | экран 404 в SPA | — |
 
-- **Редиректы делает nginx**, а не Laravel: после переключения Laravel страниц не отдаёт, и PHP на них не нужен. Правила лежат в блоке `server` для SPA, поэтому до переключения проверяются на порту 8443. Код ответа — 302 до шага 7.3, затем 301: постоянный редирект браузер запоминает, и после отката старый `/profile/view` стал бы недоступен.
+- **Редиректы делает nginx**, а не Laravel: после переключения Laravel страниц не отдаёт, и PHP на них не нужен. Правила лежат в блоке `server` для SPA, поэтому до переключения проверяются на порту 8444. Код ответа — 302 до шага 7.3, затем 301: постоянный редирект браузер запоминает, и после отката старый `/profile/view` стал бы недоступен.
 - **`/` для гостя и вошедшего** решает SPA по ответу `GET /api/me`. Закрытые маршруты гостя уводят на `/login?next=<путь>`; после входа — переход на `next`, если он начинается с одного `/`, иначе на `/profile`. Вошедшего `/login` и `/register` уводят на `/profile`. Удалённого пользователя любой закрытый маршрут уводит на `/profile`, где показан экран удалённого профиля.
 - **Конфликты путей.** `/profile/edit` и `/profile/settings` против `/profile/:id`: статический сегмент в React Router старше параметра, а `:id` принимает только цифры (иначе 404). Старый `/profile/view` перехватывает nginx раньше SPA. Старый `/dialog` и новый `/dialogs` — разные пути. SPA не заводит маршрутов с префиксами, занятыми бэкендом и сборкой: `/api`, `/broadcasting`, `/storage`, `/images`, `/app` (WebSocket Reverb), `/docs`, `/assets`.
 - В API `GET /api/dialogs/{id}` не пересекается с `dialogs/chunk`: параметр ограничен цифрами (`whereNumber`).
@@ -263,7 +263,7 @@ Runtime-зависимостей фронтенда семь. Весь набо�
     ports:
       - 8081:80
       - 443:443
-      - 8443:8443                                         # второй адрес: SPA до переключения, старый интерфейс после
+      - 8444:8444                                         # второй адрес: SPA до переключения, старый интерфейс после
     volumes:
       - .:/social
       - ${SPA_DIST:-../social-frontend/dist}:/spa:ro      # сборка SPA из соседнего репозитория
@@ -316,7 +316,7 @@ Runtime-зависимостей фронтенда семь. Весь набо�
 server { listen 80; server_name social.local e2e.social.local; return 301 https://$host$request_uri; }
 
 server {                                    # SPA
-    listen 8443 ssl http2;                  # шаг 6.2: 443 default_server
+    listen 8444 ssl http2;                  # шаг 6.2: 443 default_server
     server_name social.local;
     include snippets/common.conf;           # сертификат, client_max_body_size, заголовки безопасности — из нынешнего блока; resolver
     set $php_upstream app:9000;
@@ -324,7 +324,7 @@ server {                                    # SPA
 }
 
 server {                                    # старый интерфейс
-    listen 443 ssl http2;                   # шаг 6.2: 8443
+    listen 443 ssl http2;                   # шаг 6.2: 8444
     server_name social.local;
     include snippets/common.conf;
     include snippets/legacy.conf;           # нынешние location без fastcgi_cache
@@ -393,7 +393,7 @@ location /app/ {
 - Путь `/apps` (HTTP-API Reverb для публикации событий) наружу не проксируется: Laravel ходит на `reverb:8080` внутри сети Docker.
 - `add_header` в `location` отменяет серверные, поэтому заголовки безопасности подключаются повторно сниппетом.
 - Имена `app-e2e` и `reverb` стоят в переменных: nginx стартует, даже когда эти контейнеры остановлены, и отвечает 502 только на их адресах.
-- После правки конфигурации — `docker compose restart web`: файлы смонтированы по одному, `reload` может не увидеть замену файла. Перезапуск заново выпускает самоподписанный сертификат (`deploy/docker/nginx/entrypoint.sh`, срок 1 день), браузер спросит исключение снова; для `:8443` исключение отдельное.
+- После правки конфигурации — `docker compose restart web`: файлы смонтированы по одному, `reload` может не увидеть замену файла. Перезапуск заново выпускает самоподписанный сертификат (`deploy/docker/nginx/entrypoint.sh`, срок 1 день), браузер спросит исключение снова; для `:8444` исключение отдельное.
 - **Переключение** (шаг 6.2) — поменять местами порты в двух строках `listen` и перезапустить `web`. **Откат** — вернуть строки (revert коммита) и перезапустить `web`: секунды, пока выполняются условия из раздела 6.
 
 Reverb: сервер публикует события на `reverb:8080` по HTTP внутри сети; браузер подключается к `wss://<текущий хост>/app/<ключ>` через nginx. Переменные для `.env` (вносит пользователь, значения в документ не записывать): `BROADCAST_CONNECTION=reverb`, `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST=reverb`, `REVERB_PORT=8080`, `REVERB_SCHEME=http`. `REVERB_APP_KEY` — открытый идентификатор, он попадает в бандл. Чтобы сессиям не читать `.env` бэкенда, значение ключа задаёт шаг 2.3 в `.env.example`, и то же значение шаг 3.1 пишет в `social-frontend/.env` как `VITE_REVERB_APP_KEY`; пользователь переносит его в свой `.env`, а `REVERB_APP_ID` и `REVERB_APP_SECRET` задаёт сам. Команду `reverb:install` не запускать: она правит `.env`.
@@ -497,7 +497,7 @@ export default defineConfig({                // defineConfig — из 'vitest/co
 - **Cookie:** бэкенд ставит их с `Domain=social.local` и без `Secure` — браузер принимает их на `http://social.local:5173` без переписывания. `SESSION_DOMAIN` и `.env` не меняются. Если когда-нибудь включат `SESSION_SECURE_COOKIE`, dev-серверу понадобится HTTPS (`server.https`).
 - **CSRF:** по HTTP браузер не шлёт `Sec-Fetch-Site`, работает ветка с `X-XSRF-TOKEN` (3.3) — dev-режим заодно проверяет её.
 - **HMR:** сокет Vite идёт на тот же хост и порт, что и страница; настройки `server.ws` не нужны. Прокси `^/app/` с ним не пересекается.
-- Echo настраивается от текущего адреса страницы (`wsHost: location.hostname`, порт и TLS — из `location`), поэтому один и тот же код работает на 5173, 8443 и 443.
+- Echo настраивается от текущего адреса страницы (`wsHost: location.hostname`, порт и TLS — из `location`), поэтому один и тот же код работает на 5173, 8444 и 443.
 
 `.oxlintrc.json` (сверить со схемой `node_modules/oxlint/configuration_schema.json`):
 
@@ -569,7 +569,7 @@ docker compose restart queue reverb    # после правки PHP-кода
 make install               # npm ci
 make dev                   # http://social.local:5173
 make check                 # typecheck + lint + lint:probe + format:check + api:check + test
-make build                 # dist/ → https://social.local:8443
+make build                 # dist/ → https://social.local:8444
 make api-sync              # забрать схему из ../social и перегенерировать типы
 make api-check             # копия схемы совпадает с бэкендом, типы совпадают с копией
 make e2e                   # Playwright на https://e2e.social.local
@@ -577,7 +577,7 @@ make e2e                   # Playwright на https://e2e.social.local
 
 ### 4.8. Ручной чек-лист
 
-Новый интерфейс: до переключения `https://social.local:8443`, после — `https://social.local`. Пароль сид-пользователей рабочей БД — значение по умолчанию из `database/factories/UserFactory.php:33`.
+Новый интерфейс: до переключения `https://social.local:8444`, после — `https://social.local`. Пароль сид-пользователей рабочей БД — значение по умолчанию из `database/factories/UserFactory.php:33`.
 
 1. Вход: неверный пароль — ошибка; верный — профиль; `/login` вошедшим — профиль; `/dialogs` гостем — вход и возврат.
 2. Регистрация: пустые поля, несовпадение паролей, дата в будущем, 31 февраля, занятый email, успех.
@@ -608,7 +608,7 @@ make e2e                   # Playwright на https://e2e.social.local
 - [x] **П4** (выполнила сессия 2026-12-26) До шага 0.2 запустить остановленные сервисы: `docker compose up -d elasticsearch rabbitmq`. Elasticsearch нужен тестам поиска, RabbitMQ — отправке сообщений и шагу 2.2.
 - [ ] **П5** После каждого шага: просмотреть diff, выполнить выданные сессией `git add`, `git commit`, `git push`.
 - [ ] **П6** Шаг 2.3: добавить в `.env` переменные Reverb (имена в 4.4), пересоздать контейнеры командой из шага.
-- [ ] **П7** Шаг 2.4: принять в браузере сертификат для `https://social.local:8443`.
+- [ ] **П7** Шаг 2.4: принять в браузере сертификат для `https://social.local:8444`.
 - [ ] **П8** Шаг 2.5, по желанию: строка `127.0.0.1 e2e.social.local` в `/etc/hosts`, чтобы открывать стенд e2e в браузере. Playwright она не нужна.
 - [ ] **П9** Шаг 6.1: приёмка нового интерфейса по чек-листу 4.8 и решение о переключении.
 - [ ] **П10** Шаг 6.2: коммит переключения; при проблемах — откат (раздел 6).
@@ -650,22 +650,22 @@ make e2e                   # Playwright на https://e2e.social.local
 - [x] **2.1 [Б] Убрать кэш nginx (B27).** Из `deploy/docker/nginx/site.conf` удалить `fastcgi_cache_path`, `fastcgi_cache_key` (строки 2–3 и комментарий в строке 1), `fastcgi_ignore_headers`, `fastcgi_cache`, `fastcgi_cache_valid` (строки 67–69). `docker compose restart web`. Проверка: `docker exec social-nginx nginx -t`; старый интерфейс открывается. Коммит: `Remove FastCGI cache from nginx`.
 - [x] **2.2 [Б] Воркер очереди (B4).** Сервис `queue` (4.4), `restart: always` для `rabbitmq`. До запуска посмотреть, сколько заданий накопилось (`docker compose exec rabbitmq rabbitmqctl list_queues`): воркер выполнит их все, индексация от повтора не страдает. Проверка: отправленное в старом интерфейсе сообщение находится поиском; `docker compose logs queue` показывает выполненные задания индексации. Задания рассылки событий до шага 2.3 падают (ключ Pusher пуст) — шаги 2.2 и 2.3 делать подряд. Коммит: `Add queue worker service`.
 - [x] **2.3 [Б] Reverb (B4).** `composer require laravel/reverb:^1.15`; команду `reverb:install` не запускать; `config/reverb.php` публиковать, только если значений пакета по умолчанию не хватит `[?]`; `config/broadcasting.php`: соединение `reverb` по образцу `vendor/laravel/framework/config/broadcasting.php`, `default` — `env('BROADCAST_CONNECTION', env('BROADCAST_DRIVER', 'null'))`, чтобы до правки `.env` ничего не изменилось; сервис `reverb`; `.env.example`: переменные из 4.4 со значением открытого ключа. Проксирование WebSocket через nginx добавляет шаг 2.4. Пользователь — П6, затем `docker compose up -d app queue reverb`. Проверка: `docker compose logs reverb` — сервер слушает 8080; после отправки сообщения в логе `queue` нет упавших заданий; тест на имя канала события. Полная проверка доставки — шаг 4.7. Коммит: `Add Laravel Reverb broadcasting`.
-- [ ] **2.4 [Б] Адрес для SPA в nginx.** Сниппеты `common.conf`, `security-headers.conf`, `legacy.conf`, `spa.conf`, `reverb.conf` (подключён в оба блока); `site.conf` с блоками SPA (8443) и старого интерфейса (443); в compose у `web` — порт 8443, том `/spa`, каталог сниппетов, алиасы сети. До пересоздания контейнера: `mkdir -p ../social-frontend/dist`. Затем `docker compose up -d web`. Проверка: `nginx -t`; `https://social.local` — старый интерфейс без изменений; `curl -sk https://social.local:8443/api/me` → 401 JSON; `curl -skI 'https://social.local:8443/profile/view?id=5'` → 302 на `/profile/5`; `/dialog?id=12` → `/dialogs/12`; аватар по `https://social.local:8443/storage/…` отдаётся. Коммит: `Add SPA preview server to nginx`.
+- [x] **2.4 [Б] Адрес для SPA в nginx.** Сниппеты `common.conf`, `security-headers.conf`, `legacy.conf`, `spa.conf`, `reverb.conf` (подключён в оба блока); `site.conf` с блоками SPA (8444) и старого интерфейса (443); в compose у `web` — порт 8444, том `/spa`, каталог сниппетов, алиасы сети. До пересоздания контейнера: `mkdir -p ../social-frontend/dist`. Затем `docker compose up -d web`. Проверка: `nginx -t`; `https://social.local` — старый интерфейс без изменений; `curl -sk https://social.local:8444/api/me` → 401 JSON; `curl -skI 'https://social.local:8444/profile/view?id=5'` → 302 на `/profile/5`; `/dialog?id=12` → `/dialogs/12`; аватар по `https://social.local:8444/storage/…` отдаётся. Коммит: `Add SPA preview server to nginx`.
 - [ ] **2.5 [Б] Стенд e2e.** Сервис `app-e2e`, блок `server` для `e2e.social.local`, база `social_e2e`; `app/Console/Commands/E2e/Reset.php` (`e2e:reset` с отказом вне стенда), `database/seeders/E2eSeeder.php` (набор из 4.6), цели `e2e-up`, `e2e-reset`, `e2e-down` в `Makefile`, тест на отказ. Проверка: `docker compose exec app php artisan e2e:reset` в рабочем контейнере отказывается; после `make e2e-up` число строк в рабочих таблицах прежнее; `curl -sk --resolve e2e.social.local:443:127.0.0.1 https://e2e.social.local/api/me` → 401; вход сид-пользователем через `curl` проходит. Коммит: `Add isolated e2e environment with seed data`.
 
-Готово, когда: сообщения индексируются и рассылаются, на `:8443` отвечает блок SPA, стенд e2e поднимается и сбрасывается, рабочие данные не тронуты.
+Готово, когда: сообщения индексируются и рассылаются, на `:8444` отвечает блок SPA, стенд e2e поднимается и сбрасывается, рабочие данные не тронуты.
 
 ### Этап 3. Фронтенд: каркас
 
-- [ ] **3.1 [Ф] Инструменты (B23 — `<meta name="viewport">` в `index.html`).** Файлы: `package.json`, `package-lock.json`, `tools/openapi/package.json`, `tools/lint-probe/{pass,fail}.ts`, `docker-compose.yml`, `Makefile`, `index.html`, `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `.oxlintrc.json`, `.prettierrc`, `.prettierignore`, `.gitignore`, `.env`, `src/main.tsx` (заготовка), `src/vite-env.d.ts`, `src/test/setup.ts`, один пробный тест, `README.md`. Версии — 4.1. Проверка: `make install`, `make check`, `make build` (появился `dist/index.html`). **Пределы линтера:** `npx oxlint tools/lint-probe/fail.ts` завершается с ненулевым кодом, в выводе ошибка `complexity` у функции со сложностью 11 и ошибка `max-depth` у функции с вложенностью 6; `npx oxlint tools/lint-probe/pass.ts` (сложность 10, вложенность 5) завершается с кодом 0; `npm run check` падает, если пробную функцию из `fail.ts` перенести в `src/`. Dev-режим: `http://social.local:5173` открывается, правка файла применяется без перезагрузки, `curl http://social.local:5173/api/me` → 401 JSON. Сборка видна на `https://social.local:8443/`. Коммит: `Scaffold Vite, React and TypeScript toolchain`.
+- [ ] **3.1 [Ф] Инструменты (B23 — `<meta name="viewport">` в `index.html`).** Файлы: `package.json`, `package-lock.json`, `tools/openapi/package.json`, `tools/lint-probe/{pass,fail}.ts`, `docker-compose.yml`, `Makefile`, `index.html`, `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `.oxlintrc.json`, `.prettierrc`, `.prettierignore`, `.gitignore`, `.env`, `src/main.tsx` (заготовка), `src/vite-env.d.ts`, `src/test/setup.ts`, один пробный тест, `README.md`. Версии — 4.1. Проверка: `make install`, `make check`, `make build` (появился `dist/index.html`). **Пределы линтера:** `npx oxlint tools/lint-probe/fail.ts` завершается с ненулевым кодом, в выводе ошибка `complexity` у функции со сложностью 11 и ошибка `max-depth` у функции с вложенностью 6; `npx oxlint tools/lint-probe/pass.ts` (сложность 10, вложенность 5) завершается с кодом 0; `npm run check` падает, если пробную функцию из `fail.ts` перенести в `src/`. Dev-режим: `http://social.local:5173` открывается, правка файла применяется без перезагрузки, `curl http://social.local:5173/api/me` → 401 JSON. Сборка видна на `https://social.local:8444/`. Коммит: `Scaffold Vite, React and TypeScript toolchain`.
 - [ ] **3.2 [Ф] Типы и клиент API.** `make api-sync`; `src/api/client.ts`: `baseUrl: '/api'`, `credentials: 'same-origin'`, `Accept: application/json`, `X-XSRF-TOKEN` из cookie перед каждым не-GET, после 419 — `GET /api/csrf-cookie` и один повтор, любой не-2xx → `ApiError {status, code, message, errors}`, сетевая ошибка и ответ не JSON → `ApiError` с общим текстом (B24), `FormData` уходит как есть. Файлы: `openapi/api.json`, `src/api/{schema.d.ts,client.ts,errors.ts,keys.ts,types.ts}`, `src/lib/cookies.ts`, тесты. Проверка: тест на каждую ветку; `make api-check`. Коммит: `Add generated API types and API client`.
-- [ ] **3.3 [Ф] Каркас приложения.** `src/router.tsx` со всеми маршрутами из 3.4 (экраны этапа 4 — заглушки), `QueryClientProvider` (без повторов для 4xx, без перезапроса списков при возврате фокуса), `session/` (`useMe` на `GET /api/me`, `RequireAuth`, `GuestOnly`, правило для удалённого профиля), `AppLayout` (логотип, `HeaderProfile`, `ProfileMenu`, `MobileMenu`, содержимое), блок сообщений на всех страницах (B25) с автоочисткой через 5 с, окно подтверждения с оформленной кнопкой «No» и промисом, который завершается всегда (B14), `LinkButton`, страницы `About` (публичная, без общего каркаса, как сейчас), `NotFound`, `Forbidden`, `ErrorPage`, заголовки вкладок, базовые стили из `resources/scss/main.scss` (`variables.css`, `base.css`; миксин `pseudo` и `%button-main` развернуть, `font: {}` расписать), картинки и шрифт из `resources/images` и `resources/fonts/Roboto` бэкенда (копии). Пункт меню Friends не переносится (B21). Проверка: тесты охранников (гость → `/login?next=`, вошедший на `/login` → `/profile`, удалённый → `/profile`), блока сообщений, подтверждения (Yes, No, закрытие); пункты 8 и 10 чек-листа на `:8443`. Коммит: `Add app shell with routing, session and layout`.
+- [ ] **3.3 [Ф] Каркас приложения.** `src/router.tsx` со всеми маршрутами из 3.4 (экраны этапа 4 — заглушки), `QueryClientProvider` (без повторов для 4xx, без перезапроса списков при возврате фокуса), `session/` (`useMe` на `GET /api/me`, `RequireAuth`, `GuestOnly`, правило для удалённого профиля), `AppLayout` (логотип, `HeaderProfile`, `ProfileMenu`, `MobileMenu`, содержимое), блок сообщений на всех страницах (B25) с автоочисткой через 5 с, окно подтверждения с оформленной кнопкой «No» и промисом, который завершается всегда (B14), `LinkButton`, страницы `About` (публичная, без общего каркаса, как сейчас), `NotFound`, `Forbidden`, `ErrorPage`, заголовки вкладок, базовые стили из `resources/scss/main.scss` (`variables.css`, `base.css`; миксин `pseudo` и `%button-main` развернуть, `font: {}` расписать), картинки и шрифт из `resources/images` и `resources/fonts/Roboto` бэкенда (копии). Пункт меню Friends не переносится (B21). Проверка: тесты охранников (гость → `/login?next=`, вошедший на `/login` → `/profile`, удалённый → `/profile`), блока сообщений, подтверждения (Yes, No, закрытие); пункты 8 и 10 чек-листа на `:8444`. Коммит: `Add app shell with routing, session and layout`.
 
-Готово, когда: `/about` и каркас проходят весь путь — dev-сервер, сборка, nginx на `:8443`, запрос `/api/me`.
+Готово, когда: `/about` и каркас проходят весь путь — dev-сервер, сборка, nginx на `:8444`, запрос `/api/me`.
 
 ### Этап 4. Фронтенд: экраны
 
-Каждый шаг: компоненты, стили из соответствующего SCSS и SFC, тесты Vitest, пункт чек-листа 4.8 на `:8443`. Дефекты старого интерфейса исправляются сразу (номера в скобках).
+Каждый шаг: компоненты, стили из соответствующего SCSS и SFC, тесты Vitest, пункт чек-листа 4.8 на `:8444`. Дефекты старого интерфейса исправляются сразу (номера в скобках).
 
 - [ ] **4.1 [Ф] Вход, регистрация, выход.** `pages/auth/AuthPage.tsx` с вкладками-маршрутами `/login` и `/register`, `LoginForm`, `RegisterForm`, `FormInput`, `PrimaryButton`, `BirthdateSelect`, `lib/birthdate.ts` (месяцы с исправленным «June» — B28, дни по длине месяца, годы с 1900); при ошибке поля и вкладка сохраняются; переход на `next` после входа; Log out в `HeaderProfile` (`POST /api/auth/logout`, очистка кэша). Ссылка «Forgot your password?» не переносится (B21). Тесты: переключение вкладок, отправка, показ ошибок 422, выход. Чек-лист: 1, 2. Коммит: `Add login and registration pages`.
 - [ ] **4.2 [Ф] Профиль.** `ProfilePage` для `/profile` и `/profile/:id`: аватар, имя, дата рождения в виде `DD MMM YYYY`, about, кнопка Edit profile у своего; скрытые поля просто отсутствуют; статус Online/Offline не переносится (B20); `DeletedProfile`: текст и для своего профиля кнопка Restore (`POST /api/profile/restore`) с сообщением «The profile has been restored.» (B22); заголовок вкладки с именем (B7), для удалённого — «(Deleted account)». Тесты: свой, чужой, без даты и about, удалённый свой и чужой, 404. Чек-лист: 3. Коммит: `Add profile page`.
@@ -673,9 +673,9 @@ make e2e                   # Playwright на https://e2e.social.local
 - [ ] **4.4 [Ф] Настройки.** `SettingsPage`: email, три режима видимости (подписи как в `Settings.vue`), смена пароля, Delete profile с подтверждением (`POST /api/profile/delete`). Поле email пустое, обфусцированный адрес — подсказка; пустое значение не меняет адрес (B15, B16). Два запроса, как сейчас; сообщение об успехе — только если прошли оба (B15). Клиентские проверки: подтверждение совпадает, текущий пароль задан, новый не равен текущему. Тесты: ветви смены пароля, удаление. Чек-лист: 5. Коммит: `Add settings page`.
 - [ ] **4.5 [Ф] Список диалогов.** `DialogsPage` на `useInfiniteQuery`: догрузка за 200px до конца страницы, пустой список — текст-заглушка (B5); смещение следующей порции — число загруженных диалогов, которые сервер ещё считает существующими, то есть без помеченных удалёнными (B12). `DialogItem`: аватар и имя собеседника, последнее сообщение до 190 символов, дата (`lib/datetime.ts`: сегодня `HH:mm`, этот год `DD MMM`, иначе `DD MMM YYYY`, локаль задана явно), удаление с подтверждением, restore, ссылки в диалог и в профиль. Тесты: форматы дат с фиксированным «сейчас», обрезка текста, удаление (Yes и No), restore, расчёт смещения. Чек-лист: 6. Коммит: `Add dialogs list page`.
 - [ ] **4.6 [Ф] Диалог.** `DialogPage`: метаданные из `GET /api/dialogs/{id}` (403 → «нет доступа», 404 → экран 404), заголовок вкладки «Messages from {имя}» (B7). `dialogReducer.ts`: режим (обычный, поиск, управление) и предыдущий режим, выделенные id, текст поиска; тесты на B10–B13. `MessageList` и `MessageItem`: входящие и исходящие с именем и аватаром (ссылки на профиль), время с полной датой в подсказке, пометка `(Upd)`, выделение кликом; догрузка при прокрутке вверх с сохранением позиции по разнице `scrollHeight`; прокрутка вниз при открытии, отправке и получении; при слиянии порций дубликаты по `id` отбрасываются; смещение учитывает отправленные, полученные и удалённые сообщения (B12); пустой диалог (B5). `DialogHeader`: Back, имя и аватар собеседника, кнопка поиска; поиск (`SearchBar`: Enter и кнопка Search, Cancel, подсветка при нуле результатов, догрузка результатов); управление (счётчик «N message(s)», снять выделение, удалить). Кнопки «звезда» и «спам» не переносятся. `SendMessage`: поле и кнопка, пустой текст не отправляется, Enter отправляет (решение 7.1), ошибка отправки — сообщение (B25). Чек-лист: 7. Коммит: `Add dialog page with messages, search and deletion`.
-- [ ] **4.7 [Ф] Real-time (B3, B4).** `realtime/echo.ts`: `configureEcho` с `broadcaster: 'reverb'`, ключом из `VITE_REVERB_APP_KEY`, хостом и портом из `location`, авторизацией канала на `/broadcasting/auth` с заголовком `X-XSRF-TOKEN` (у `pusher-js` для этого есть `channelAuthorization.headersProvider` `[✔ типы 8.6.0]`; проходит ли опция через типы `configureEcho` — проверить `[?]`); без ключа Echo не настраивается и ошибок нет. В `DialogPage` — `useEcho` на `channel` из метаданных, событие `.message-sent`, фильтр по `receiverMessage.dialogId`, добавление сообщения в кэш и прокрутка вниз; после первой отправки в диалоге без `channel` метаданные перечитываются. При выходе Echo отключается. Тесты: обработчик события (своё, чужое, дубликат). Чек-лист: 9, на `:8443` и на dev-сервере. Коммит: `Add real-time message delivery`.
+- [ ] **4.7 [Ф] Real-time (B3, B4).** `realtime/echo.ts`: `configureEcho` с `broadcaster: 'reverb'`, ключом из `VITE_REVERB_APP_KEY`, хостом и портом из `location`, авторизацией канала на `/broadcasting/auth` с заголовком `X-XSRF-TOKEN` (у `pusher-js` для этого есть `channelAuthorization.headersProvider` `[✔ типы 8.6.0]`; проходит ли опция через типы `configureEcho` — проверить `[?]`); без ключа Echo не настраивается и ошибок нет. В `DialogPage` — `useEcho` на `channel` из метаданных, событие `.message-sent`, фильтр по `receiverMessage.dialogId`, добавление сообщения в кэш и прокрутка вниз; после первой отправки в диалоге без `channel` метаданные перечитываются. При выходе Echo отключается. Тесты: обработчик события (своё, чужое, дубликат). Чек-лист: 9, на `:8444` и на dev-сервере. Коммит: `Add real-time message delivery`.
 
-Готово, когда: на `https://social.local:8443` работают все экраны и функции из 2.14, чек-лист 4.8 пройден целиком.
+Готово, когда: на `https://social.local:8444` работают все экраны и функции из 2.14, чек-лист 4.8 пройден целиком.
 
 ### Этап 5. Сквозные тесты
 
@@ -684,15 +684,15 @@ make e2e                   # Playwright на https://e2e.social.local
 
 ### Этап 6. Переключение
 
-- [ ] **6.1 [Б][Ф][П] Приёмка.** Одновременно выполнено: `make check` в обоих репозиториях; `make api-check`; `make build` из закоммиченного состояния фронтенда; `make e2e`; чек-лист 4.8 пройден пользователем на `https://social.local:8443` (П9); копия из шага 0.1 на месте. Коммита нет.
-- [ ] **6.2 [Б] Переключение.** В `deploy/docker/nginx/site.conf` поменять местами порты: блок SPA — `listen 443 ssl http2 default_server`, блок старого интерфейса — `listen 8443 ssl http2`. `docker compose restart web`. `readme.md`: адрес нового интерфейса и порядок сборки. Проверка: `https://social.local` отдаёт SPA; пункты 1, 6, 7, 9, 11 чек-листа; `https://social.local:8443` — старый интерфейс (окно отката); `curl -skI https://social.local/auth/logout` отдаёт `index.html`, а не редирект Laravel. Коммит: `Switch the site to the React SPA`.
+- [ ] **6.1 [Б][Ф][П] Приёмка.** Одновременно выполнено: `make check` в обоих репозиториях; `make api-check`; `make build` из закоммиченного состояния фронтенда; `make e2e`; чек-лист 4.8 пройден пользователем на `https://social.local:8444` (П9); копия из шага 0.1 на месте. Коммита нет.
+- [ ] **6.2 [Б] Переключение.** В `deploy/docker/nginx/site.conf` поменять местами порты: блок SPA — `listen 443 ssl http2 default_server`, блок старого интерфейса — `listen 8444 ssl http2`. `docker compose restart web`. `readme.md`: адрес нового интерфейса и порядок сборки. Проверка: `https://social.local` отдаёт SPA; пункты 1, 6, 7, 9, 11 чек-листа; `https://social.local:8444` — старый интерфейс (окно отката); `curl -skI https://social.local/auth/logout` отдаёт `index.html`, а не редирект Laravel. Коммит: `Switch the site to the React SPA`.
 - [ ] **6.3 [П] Проверка после переключения.** Пользователь подтверждает, что пункты из 6.2 прошли на основном адресе. Проблема — откат по разделу 6 и запись в журнал. Иначе сразу этап 7 (решение 7.1).
 
 ### Этап 7. Удаление старого интерфейса
 
 - [ ] **7.1 [Б] Код старого интерфейса.** Удалить: `resources/src`, `resources/scss`, `resources/views/{about,auth,dialog,profile,sections}`, `resources/fonts`, `webpack.mix.js`, `package.json`, `package-lock.json`; маршруты страниц из `routes/web.php`, в том числе GET `/auth/logout`, `/profile/delete`, `/profile/restore` (B2); `app/Http/Controllers/{AboutController,DialogsController,ProfileController}.php`, `app/Http/Controllers/Auth/{LoginController,RegisterController}.php`, `app/Helpers/User/Deleted.php` и его тест (B6), `resources/views/sections/messages.blade.php` вместе с остальными шаблонами (B8), `app/Http/Middleware/{RedirectIfAuthenticated,Ajax}.php` с алиасами `guest` и `ajax` в `app/Http/Kernel.php`; ветку «email равен обфусцированному» из шага 1.6. `Authenticate` и `RedirectIfDeleted` упростить до JSON. Тесты страниц (`AuthTest`, части `ProfileTest`, `DialogsTest`, `RegisterTest`) перенести на API-эндпоинты или удалить, если случай уже покрыт в `tests/Feature/Api/`. Статика: три картинки из 3.2 перенести в `public/images` и убрать `/public/images` из `.gitignore`; остальное в `resources/images` удалить; через контейнер удалить root-файлы `public/js`, `public/css`, `public/fonts`, `public/mix-manifest.json` и лишнее в `public/images`; убрать их строки из `.gitignore`; на хосте удалить `node_modules`. `.env.example`: убрать `MIX_PUSHER_*`, `PUSHER_*`, `BROADCAST_DRIVER`. `laravel/ui` и три контроллера без маршрутов удалить (решение 7.1). Проверка: `php artisan route:list` показывает только `/api/*`, `/broadcasting/auth` и маршруты Scramble; новый интерфейс работает; `make e2e`. Коммит: `Remove legacy Vue frontend and Blade pages`.
 - [ ] **7.2 [Б] Образ и установка.** `deploy/docker/app/Dockerfile`: убрать строки 7–10 (Node 14), пересобрать образ и пересоздать `app`, `queue`, `reverb`. `Makefile`: из `project-install` убрать `npm-install` и `npm-build`, добавить создание каталога сборки до `compose-up`. `readme.md`: установка двух репозиториев рядом. Проверка: `make check`; сайт и e2e работают на новом образе. Коммит: `Drop Node 14 from the app image and update install docs`.
-- [ ] **7.3 [Б] nginx.** Удалить блок старого интерфейса, `snippets/legacy.conf`, порт 8443 из compose; редиректы старых адресов 302 → 301. Проверка: `nginx -t`; пункт 11 чек-листа; `https://social.local:8443` не отвечает. Коммит: `Remove legacy nginx server and make redirects permanent`.
+- [ ] **7.3 [Б] nginx.** Удалить блок старого интерфейса, `snippets/legacy.conf`, порт 8444 из compose; редиректы старых адресов 302 → 301. Проверка: `nginx -t`; пункт 11 чек-листа; `https://social.local:8444` не отвечает. Коммит: `Remove legacy nginx server and make redirects permanent`.
 - [ ] **7.4 [Б][Ф] Финальная проверка.** Поиск остатков (команда ниже) ничего не находит; `make check` в обоих репозиториях; `make e2e`; весь чек-лист 4.8; установка с нуля по `readme.md` обоих репозиториев. Удалить `storage/app/legacy-frontend.tar.gz`. Обновить этот файл. Коммит: `Update migration state`.
 
 ```bash
@@ -715,20 +715,20 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 | R4 | CSRF на `/api` ломает старый клиент | доводы в 3.3; ручная проверка в шаге 1.3; откат одной строкой |
 | R5 | Изменение API ломает старый интерфейс до переключения | изменения только добавляющие; тесты старых страниц не трогаются до 7.1; чек-лист старого интерфейса после каждого шага этапа 1 |
 | R6 | Потеря сборки старого интерфейса (не в git, владелец root) | копия из шага 0.1. Запасной путь `[?]`: сборка в `node:14-bullseye-slim` (`npm ci && npm run prod`) |
-| R7 | Переключение разом: до шага 6.2 новым интерфейсом никто не пользуется на основном адресе | тот же билд на `:8443` с рабочими данными, e2e на той же сборке, приёмка 6.1, откат за секунды |
+| R7 | Переключение разом: до шага 6.2 новым интерфейсом никто не пользуется на основном адресе | тот же билд на `:8444` с рабочими данными, e2e на той же сборке, приёмка 6.1, откат за секунды |
 | R8 | Каталог `dist` создан Docker от root либо удалён и создан заново — nginx отдаёт пустоту | `mkdir` до шага 2.4; не удалять сам каталог; лечится `docker compose restart web` |
-| R9 | Сертификат самоподписанный, выпускается на 1 день при старте `web` | прокси Vite — `secure: false`, Playwright — `ignoreHTTPSErrors`; браузеру нужно исключение отдельно для 443 и 8443; `wss` перестаёт работать вместе с сайтом — перезапуск `web` |
+| R9 | Сертификат самоподписанный, выпускается на 1 день при старте `web` | прокси Vite — `secure: false`, Playwright — `ignoreHTTPSErrors`; браузеру нужно исключение отдельно для 443 и 8444; `wss` перестаёт работать вместе с сайтом — перезапуск `web` |
 | R10 | Очередь: RabbitMQ остановлен или воркер держит старый код — отправка падает, индексация и события не выполняются | `restart: always`; перезапуск `queue` после правок PHP |
 | R11 | `laravel/reverb` на PHP 8.5 не запускался `[?]` | без Reverb SPA работает, только без доставки в реальном времени: `BROADCAST_CONNECTION=log`, ключ во фронтенде пуст |
 | R12 | Стенд e2e по ошибке смотрит в рабочую БД | три независимые защиты из 4.6 и контроль числа строк |
-| R13 | Общие cookie у адресов 443, 8443 и 5173 | это задумано; выход на одном адресе разлогинивает остальные |
+| R13 | Общие cookie у адресов 443, 8444 и 5173 | это задумано; выход на одном адресе разлогинивает остальные |
 | R14 | Пагинация по смещению: новое сообщение сдвигает порции | дубликаты отбрасываются по `id`, смещение считается от состояния кэша (шаги 4.5, 4.6) |
 | R15 | Предел сложности 10 считает `&&`, `??`, `?.` и тернарные операторы: компонент с условной разметкой упирается в предел | дробить компоненты и выносить условия в функции; правила не отключать |
 | R16 | Копия схемы во фронтенде отстала от бэкенда | `make api-check` в приёмке 6.1 и перед шагами этапов 3–5, которые трогают API |
 | R17 | Различия форматов дат moment и `Intl` (точка после месяца, локаль) | локаль задана явно, тесты на точные строки |
 | R18 | Свежие мажорные версии (Vite 8, React Router 8, Vitest 5, TypeScript 7): примеры из старых статей не подходят | сверяться с типами в `node_modules` и документацией версии; эскизы из раздела 4 не считать проверенными |
 | R19 | Файлы с владельцем root в `public/` | удалять через `docker exec social-app` |
-| R20 | Окно отката: старый интерфейс на `:8443` сохраняет B2 (выход и удаление профиля GET-запросом) | окно короткое, окружение локальное; закрывается шагом 7.1 |
+| R20 | Окно отката: старый интерфейс на `:8444` сохраняет B2 (выход и удаление профиля GET-запросом) | окно короткое, окружение локальное; закрывается шагом 7.1 |
 
 **Откат.**
 - Шаг — `git revert` его коммита (выполняет пользователь). Шаги этапа 1 только добавляют API; поведение меняют 1.2 (JSON вместо редиректов на `/api/*`), 1.3 (CSRF) и 1.6 (валидация) — они откатываются независимо друг от друга.
@@ -808,3 +808,4 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 | 2026-12-27 | Шаг 2.1: кэш FastCGI удалён из nginx, старый интерфейс и API отвечают как раньше. |
 | 2026-12-27 | Шаг 2.2: сервис `queue`, `restart: always` у `queue`, `rabbitmq`, `elasticsearch`. Накопленные задания выполнены до пересоздания RabbitMQ (тома у него нет, пересоздание теряет очередь); 4 сообщения, чьи задания потерялись раньше, проиндексированы, индекс = БД (93118). Рассылка событий падает до правки `.env` (П6). |
 | 2026-12-27 | Шаг 2.3: `laravel/reverb` 1.15, соединение `reverb`, сервис `reverb`. Доставка на PHP 8.5 проверена временным сервером с тестовыми ключами (подписка на приватный канал, событие `message-sent`). Предел события поднят с 10 КБ до 1 МБ: иначе не доходили бы сообщения длиннее примерно 1500 кириллических букв. Сервис `reverb` не запущен до П6. |
+| 2026-12-27 | Шаг 2.4: SPA на `https://social.local:8444` (порт 8443 из первого плана занят контейнером `aacpanel` пользователя, во всём плане заменён на 8444), старый интерфейс на 443, конфигурация nginx разнесена по `snippets/`. Редиректы старых адресов, API, файлы, fallback и заголовки проверены запросами. Уменьшенные буферы заголовков (1 КБ) убраны: с cookie сессии и CSRF запрос подходил к пределу вплотную. |

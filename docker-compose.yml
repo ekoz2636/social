@@ -5,15 +5,23 @@ services:
     ports:
       - 8081:80
       - 443:443
+      # the React SPA while the legacy interface is on 443
+      - 127.0.0.1:8444:8444
     entrypoint: ./deploy/docker/nginx/entrypoint.sh
     volumes:
       - .:/social
+      # the build of the neighbour repository social-frontend; create the directory before starting
+      - ${SPA_DIST:-../social-frontend/dist}:/spa:ro
       - ./deploy/docker/nginx/nginx.conf:/etc/nginx/nginx.conf
       - ./deploy/docker/nginx/site.conf:/etc/nginx/conf.d/site.conf
+      - ./deploy/docker/nginx/snippets:/etc/nginx/snippets:ro
       - ./deploy/docker/nginx/hosts:/etc/hosts
     working_dir: /social
     networks:
-      - local
+      local:
+        # so that other containers (Vite, Playwright) reach nginx by the site name
+        aliases:
+          - social.local
     depends_on:
       - app
     restart:
