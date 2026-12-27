@@ -33,9 +33,9 @@ MVP 1.2:
  + прослушивание на получение сообщений в фоне (через сокеты);
  + обновить PHP + Laravel + все библиотеки
  + перейти на Postgres
- - перейти на React + TypeScript
+ + перейти на React + TypeScript
  + phpstan 9 + phpcs
- - ci
+ + ci
  o запись сообщений в ES через очереди;
  - рефакторинг: перенести картинки в storage (AWS?)
  - online/offline;
