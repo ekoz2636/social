@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: composer validate --strict
+      - run: vendor/bin/php-cs-fixer check --diff --verbose
+        if: ${{ !cancelled() }}
+      - run: vendor/bin/phpcs
+        if: ${{ !cancelled() }}
+      - run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+        if: ${{ !cancelled() }}
+
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_DB: social_test
+          POSTGRES_USER: social
+          POSTGRES_PASSWORD: secret
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U social -d social_test"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: 'false'
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports: ['9200:9200']
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      LOG_CHANNEL: stderr
+      BROADCAST_DRIVER: log
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: social_test
+      DB_USERNAME: social
+      DB_PASSWORD: secret
+      ELASTICSEARCH_HOST: http://127.0.0.1:9200
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: cp .env.example .env && php artisan key:generate --force
+      - run: php artisan migrate --force
+      - run: vendor/bin/phpunit

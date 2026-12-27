@@ -20,7 +20,6 @@ class UserFactory extends Factory
 
     public function definition(): array
     {
-        $this->faker->addProvider(new PicsumImage($this->faker));
         $randomize = new Randomize();
         $createdAt = $this->faker->dateTimeBetween('-5 years');
         $updatedAt = $this->faker->dateTimeBetween($createdAt);
@@ -31,8 +30,7 @@ class UserFactory extends Factory
             'last_name' => $this->faker->lastName,
             'email' => $this->faker->unique()->safeEmail,
             'password' => bcrypt('000000'),
-            // a closure is not called when the avatar is overridden, so nothing is downloaded in vain
-            'avatar' => fn(): string => $this->avatar(),
+            'avatar' => Avatar::getDefaultAvatar(),
             'date_of_birth' => $this->faker->date(),
             'about' => $this->faker->text,
             'visibility_mode' => rand(0, 2),
@@ -44,14 +42,16 @@ class UserFactory extends Factory
     }
 
     /**
-     * Tests get the default avatar: they must not depend on the network or leave files in the storage.
+     * Downloads a random picture, so it needs the network and an existing avatars directory.
      */
-    private function avatar(): string
+    public function withAvatar(): static
     {
-        if (app()->runningUnitTests()) {
-            return Avatar::getDefaultAvatar();
-        }
+        return $this->state(function (): array {
+            $this->faker->addProvider(new PicsumImage($this->faker));
 
-        return '/storage' . DIRECTORY_SEPARATOR . Avatar::getAvatarRelativePath() . DIRECTORY_SEPARATOR . $this->faker->image(Avatar::getAvatarPublicPath(), 640, 480, null, false);
+            return [
+                'avatar' => '/storage' . DIRECTORY_SEPARATOR . Avatar::getAvatarRelativePath() . DIRECTORY_SEPARATOR . $this->faker->image(Avatar::getAvatarPublicPath(), 640, 480, null, false),
+            ];
+        });
     }
 }
