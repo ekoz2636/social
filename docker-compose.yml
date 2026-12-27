@@ -192,6 +192,7 @@ services:
     volumes:
       - ./deploy/docker/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml
       - ./deploy/docker/logstash/pipeline:/usr/share/logstash/pipeline
+      - ./deploy/docker/logstash/templates:/usr/share/logstash/templates:ro
     ports:
       - 127.0.0.1:5000:5000/tcp
       - 127.0.0.1:5000:5000/udp
@@ -202,6 +203,7 @@ services:
       - local
     depends_on:
       - elasticsearch
+    restart: always
 
   kibana:
     container_name: social-kibana
@@ -215,6 +217,7 @@ services:
       - local
     depends_on:
       - elasticsearch
+    restart: always
 
 networks:
   local:

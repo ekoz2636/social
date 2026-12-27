@@ -97,6 +97,8 @@ return [
             'host'   => env('LOGSTASH_HOST', '127.0.0.1'),
             'port'   => env('LOGSTASH_PORT', 5000),
             'protocol' => 'tcp',
+            // used while Logstash is unavailable, one file per day
+            'fallback_path' => storage_path('logs/logstash-fallback.log'),
         ],
     ],
 
