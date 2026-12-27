@@ -2,11 +2,11 @@ Social: ubuntu, nginx, postgres 19, php 8.5, elk, redis, laravel 13, git
 ===
 
 ### Installation
-1. Clone project
+1. clone this repository and `social-frontend` (React) into the same parent directory
 2. `make project-install`
 3. add `127.0.0.1 social.local` into `/etc/hosts`
-4. clone the `social-frontend` repository into the same parent directory, then run `make install` and `make build` in it
-5. check `https://social.local`: nginx serves the React build from `../social-frontend/dist`
+4. in `social-frontend`: `make install`, then `make build`
+5. check `https://social.local`: nginx serves the build from `../social-frontend/dist` and passes `/api` to Laravel
 
 ### Code quality
 - `make lint` runs all the checks below

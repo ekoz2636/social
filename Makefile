@@ -3,6 +3,10 @@ SHELL = /bin/sh
 env-file:
 	@test -f .env || cp .env.example .env
 
+# nginx serves this directory; if Docker creates it, it belongs to root and the frontend cannot be built
+spa-dist-dir:
+	@mkdir -p "$${SPA_DIST:-../social-frontend/dist}"
+
 compose-up:
 	@docker-compose up -d --build --remove-orphans
 
@@ -51,12 +55,6 @@ create-avatars-dir:
 storage-permissions:
 	@docker-compose exec app bash -c "chmod -R a+rwX storage bootstrap/cache"
 
-npm-install:
-	@docker-compose exec app bash -c "npm ci"
-
-npm-build:
-	@docker-compose exec app bash -c "npm run prod"
-
 phpstan:
 	@docker-compose exec app vendor/bin/phpstan analyse --memory-limit=1G
 
@@ -73,5 +71,5 @@ lint: cs-check phpcs phpstan
 
 check: lint test openapi-check
 
-project-install: env-file compose-up composer-install env-install storage-link create-avatars-dir db-install storage-permissions npm-install npm-build
+project-install: env-file spa-dist-dir compose-up composer-install env-install storage-link create-avatars-dir db-install storage-permissions
 	@echo "Project was successfully installed."
