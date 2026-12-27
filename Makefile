@@ -24,6 +24,17 @@ test-db-install:
 test:
 	@docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit
 
+e2e-up:
+	@docker-compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d postgres -Atc "select 1 from pg_database where datname = '"'social_e2e'"'" | grep -q 1 || createdb -U "$$POSTGRES_USER" social_e2e'
+	@docker-compose --profile e2e up -d --no-build app-e2e
+	@$(MAKE) --no-print-directory e2e-reset
+
+e2e-reset:
+	@docker-compose --profile e2e exec -T app-e2e php artisan e2e:reset
+
+e2e-down:
+	@docker-compose --profile e2e rm -sf app-e2e
+
 openapi:
 	@docker-compose exec -T -e XDEBUG_MODE=off app php artisan scramble:export --fail-on-unknown
 

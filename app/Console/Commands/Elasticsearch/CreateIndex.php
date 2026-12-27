@@ -33,6 +33,8 @@ class CreateIndex extends Command
             ->select(MessageIndex::COLUMNS)
             ->chunkById(1000, static fn(Collection $messages) => $messageIndex->add($messages));
 
+        $messageIndex->refresh();
+
         $this->info('Index of messages has been created!');
     }
 }

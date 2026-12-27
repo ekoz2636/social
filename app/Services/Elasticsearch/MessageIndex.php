@@ -55,6 +55,14 @@ class MessageIndex
     }
 
     /**
+     * Makes the added documents searchable at once instead of within a second.
+     */
+    public function refresh(): void
+    {
+        $this->client->indices()->refresh(['index' => $this->name]);
+    }
+
+    /**
      * Ids missing from the index are ignored.
      *
      * @param int[] $ids
