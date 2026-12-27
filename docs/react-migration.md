@@ -9,8 +9,8 @@
 | | |
 |---|---|
 | Обновлено | 2026-12-27 |
-| Текущий этап | 2 — инфраструктура бэкенда. Этап 1 выполнен |
-| Следующий шаг | 2.1 |
+| Текущий этап | 2 — инфраструктура бэкенда. Шаг 2.1 выполнен |
+| Следующий шаг | 2.2 |
 | Ветки | обе `react_ts_migration`. Бэкенд опережает `master` на коммиты с планом; во фронтенде один коммит, внутри только `README.md` |
 | Что мешает начать | ничего. После перезагрузки хоста `elasticsearch` и `rabbitmq` нужно запускать вручную (до шага 2.2) |
 
@@ -647,7 +647,7 @@ make e2e                   # Playwright на https://e2e.social.local
 
 ### Этап 2. Бэкенд: инфраструктура
 
-- [ ] **2.1 [Б] Убрать кэш nginx (B27).** Из `deploy/docker/nginx/site.conf` удалить `fastcgi_cache_path`, `fastcgi_cache_key` (строки 2–3 и комментарий в строке 1), `fastcgi_ignore_headers`, `fastcgi_cache`, `fastcgi_cache_valid` (строки 67–69). `docker compose restart web`. Проверка: `docker exec social-nginx nginx -t`; старый интерфейс открывается. Коммит: `Remove FastCGI cache from nginx`.
+- [x] **2.1 [Б] Убрать кэш nginx (B27).** Из `deploy/docker/nginx/site.conf` удалить `fastcgi_cache_path`, `fastcgi_cache_key` (строки 2–3 и комментарий в строке 1), `fastcgi_ignore_headers`, `fastcgi_cache`, `fastcgi_cache_valid` (строки 67–69). `docker compose restart web`. Проверка: `docker exec social-nginx nginx -t`; старый интерфейс открывается. Коммит: `Remove FastCGI cache from nginx`.
 - [ ] **2.2 [Б] Воркер очереди (B4).** Сервис `queue` (4.4), `restart: always` для `rabbitmq`. До запуска посмотреть, сколько заданий накопилось (`docker compose exec rabbitmq rabbitmqctl list_queues`): воркер выполнит их все, индексация от повтора не страдает. Проверка: отправленное в старом интерфейсе сообщение находится поиском; `docker compose logs queue` показывает выполненные задания индексации. Задания рассылки событий до шага 2.3 падают (ключ Pusher пуст) — шаги 2.2 и 2.3 делать подряд. Коммит: `Add queue worker service`.
 - [ ] **2.3 [Б] Reverb (B4).** `composer require laravel/reverb:^1.15`; команду `reverb:install` не запускать; `config/reverb.php` публиковать, только если значений пакета по умолчанию не хватит `[?]`; `config/broadcasting.php`: соединение `reverb` по образцу `vendor/laravel/framework/config/broadcasting.php`, `default` — `env('BROADCAST_CONNECTION', env('BROADCAST_DRIVER', 'null'))`, чтобы до правки `.env` ничего не изменилось; сервис `reverb`; `.env.example`: переменные из 4.4 со значением открытого ключа. Проксирование WebSocket через nginx добавляет шаг 2.4. Пользователь — П6, затем `docker compose up -d app queue reverb`. Проверка: `docker compose logs reverb` — сервер слушает 8080; после отправки сообщения в логе `queue` нет упавших заданий; тест на имя канала события. Полная проверка доставки — шаг 4.7. Коммит: `Add Laravel Reverb broadcasting`.
 - [ ] **2.4 [Б] Адрес для SPA в nginx.** Сниппеты `common.conf`, `security-headers.conf`, `legacy.conf`, `spa.conf`, `reverb.conf` (подключён в оба блока); `site.conf` с блоками SPA (8443) и старого интерфейса (443); в compose у `web` — порт 8443, том `/spa`, каталог сниппетов, алиасы сети. До пересоздания контейнера: `mkdir -p ../social-frontend/dist`. Затем `docker compose up -d web`. Проверка: `nginx -t`; `https://social.local` — старый интерфейс без изменений; `curl -sk https://social.local:8443/api/me` → 401 JSON; `curl -skI 'https://social.local:8443/profile/view?id=5'` → 302 на `/profile/5`; `/dialog?id=12` → `/dialogs/12`; аватар по `https://social.local:8443/storage/…` отдаётся. Коммит: `Add SPA preview server to nginx`.
@@ -805,3 +805,4 @@ grep -rnE "vuex?|laravel-mix|moment|axios|MIX_|assertViewIs" . \
 | 2026-12-27 | Шаг 1.5: `GET /api/profiles/{id}`, `POST /api/profile/delete`, `POST /api/profile/restore`; id ограничен 18 цифрами, чтобы не выходить за bigint. Пользователь разрешил сессии коммитить самой, если не нужна ручная проверка. |
 | 2026-12-27 | Шаг 1.6: несуществующая дата — 422 (`HasDateOfBirth`), SVG запрещён по содержимому файла (загруженных SVG нет: 368 jpg на диске, в БД jpg и png), email в настройках необязателен и уникален, обфускация не ломается на доменах из трёх частей и кириллице. Сверх плана: `visibilityMode` обязателен, иначе запрос без него молча делал профиль невидимым. Старая форма настроек проверена на живом сайте. |
 | 2026-12-27 | Шаг 1.7: `GET /api/dialogs/{id}` с именем канала; имя считает только `Dialog::getChannelName()`, им же пользуется событие `MessageSent` (теперь принимает диалог отправителя). 110 тестов. Этап 1 закончен: в `docs/openapi.json` весь контракт 4.2. |
+| 2026-12-27 | Шаг 2.1: кэш FastCGI удалён из nginx, старый интерфейс и API отвечают как раньше. |
