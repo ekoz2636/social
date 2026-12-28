@@ -6,6 +6,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ChangePasswordTest extends TestCase
@@ -78,6 +79,56 @@ class ChangePasswordTest extends TestCase
             ->assertJsonValidationErrors(['new_password_confirmation']);
 
         $this->assertTrue(Hash::check(self::PASSWORD, $this->user->refresh()->password));
+    }
+
+    /**
+     * @param array<string, string> $data
+     */
+    #[DataProvider('routeGroups')]
+    public function testOtherSessionsAreEnded(string $method, string $url, array $data): void
+    {
+        $this->login();
+        // the session remembers the password hash on the first request after the login
+        $this->get('/api/me')->assertOk();
+        $firstBrowser = session()->all();
+
+        $this->becomeGuest();
+        $this->login();
+        $this->post(self::URL, $this->data('secret123'))->assertOk();
+
+        $this->becomeGuest();
+        $this->withSession($firstBrowser)->call($method, $url, $data)
+            ->assertUnauthorized()
+            ->assertExactJson(['message' => 'Unauthenticated.']);
+        $this->assertGuest();
+    }
+
+    /**
+     * @return array<string, array{string, string, array<string, string>}>
+     */
+    public static function routeGroups(): array
+    {
+        return [
+            'api' => ['GET', '/api/me', []],
+            'web' => ['POST', '/broadcasting/auth', ['channel_name' => 'private-dialog.1.2', 'socket_id' => '1234.5678']],
+        ];
+    }
+
+    public function testSessionThatChangedThePasswordStaysLoggedIn(): void
+    {
+        $this->login();
+        $this->get('/api/me')->assertOk();
+        $this->post(self::URL, $this->data('secret123'))->assertOk();
+
+        // the next request reads the user from the session again
+        $this->app->make('auth')->forgetGuards();
+        $this->get('/api/me')->assertOk()->assertJsonPath('data.id', $this->user->id);
+        $this->assertAuthenticatedAs($this->user);
+    }
+
+    private function login(): void
+    {
+        $this->post('/api/auth/login', ['email' => $this->user->email, 'password' => self::PASSWORD])->assertOk();
     }
 
     /**
