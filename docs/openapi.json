@@ -936,7 +936,8 @@
                 },
                 "required": [
                     "password",
-                    "new_password"
+                    "new_password",
+                    "new_password_confirmation"
                 ],
                 "title": "ChangePasswordRequest"
             },
