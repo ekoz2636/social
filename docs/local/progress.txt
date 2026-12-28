@@ -36,7 +36,7 @@ MVP 1.2:
  + перейти на React + TypeScript
  + phpstan 9 + phpcs
  + ci
- - cc-bootstraper
+ + cc-bootstraper
  - рефакторинг: перенести картинки в storage (AWS?)
  - online/offline;
  - прочитанные / непрочитанные сообщения;
