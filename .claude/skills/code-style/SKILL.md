@@ -1,6 +1,6 @@
 ---
 name: "code-style"
-description: "Стиль кода, именование, форматирование"
+description: "Code style, naming, formatting"
 user-invocable: false
 ---
 
@@ -8,51 +8,51 @@ user-invocable: false
 
 ## Php
 
-PHP 8.5, Laravel 13. Форматирование — PHP-CS-Fixer (`@Symfony`, `@PER-CS2x0`, `@PHP8x5Migration`), типы — PHPStan уровня 9 (Larastan), метрики — phpcs.
+PHP 8.5, Laravel 13. Formatting — PHP-CS-Fixer (`@Symfony`, `@PER-CS2x0`, `@PHP8x5Migration`), types — PHPStan level 9 (Larastan), metrics — phpcs.
 
-### Именование
+### Naming
 
-| Элемент | Конвенция | Пример |
+| Element | Convention | Example |
 |---------|-----------|--------|
-| Контроллер | `XController` в `app/Http/Controllers/Api/`, наследует `BaseApiController` | `MessagesController` |
-| FormRequest | действие + `Request`, домен — в namespace | `Message\SendRequest` |
-| Resource | **без суффикса**, плоский каталог | `Dialog`, `DialogDetails`, `Partner` |
-| Сервис | действие + `Service` | `Message\SendService` |
-| Репозиторий | `XRepository` + `XRepositoryInterface` рядом | `Message\MessageRepository` |
-| DTO | суффикс `Dto`, фабрики `createFrom…` | `User\SaveDto::createFromRequest()` |
-| Job | без суффикса `Job` | `MessageAddToIndex` |
-| Event | факт в прошедшем времени | `MessageSent` |
-| Команда | глагол, без суффикса `Command` | `Elasticsearch\CreateIndex` |
-| Методы, переменные | camelCase; геттеры `getX()`, предикаты `isX()` | `getDialogId()`, `isCurrent()` |
-| Действия контроллера | короткий глагол, не REST-набор Laravel | `chunk`, `show`, `send`, `restore` |
-| Константы | `UPPER_SNAKE_CASE`, в новом коде с типом | `private const int CHUNK_SIZE = 20;` |
-| Колонки БД | snake_case | `partner_dialog_id` |
-| JSON и поля запросов | camelCase | `dialogId`, `createdAt` |
-| Файлы | PSR-4, один класс на файл | `app/Services/Message/SendService.php` |
+| Controller | `XController` in `app/Http/Controllers/Api/`, extends `BaseApiController` | `MessagesController` |
+| FormRequest | action + `Request`, the domain goes in the namespace | `Message\SendRequest` |
+| Resource | **no suffix**, flat directory | `Dialog`, `DialogDetails`, `Partner` |
+| Service | action + `Service` | `Message\SendService` |
+| Repository | `XRepository` + `XRepositoryInterface` side by side | `Message\MessageRepository` |
+| DTO | `Dto` suffix, `createFrom…` factories | `User\SaveDto::createFromRequest()` |
+| Job | no `Job` suffix | `MessageAddToIndex` |
+| Event | a fact in the past tense | `MessageSent` |
+| Command | a verb, no `Command` suffix | `Elasticsearch\CreateIndex` |
+| Methods, variables | camelCase; getters `getX()`, predicates `isX()` | `getDialogId()`, `isCurrent()` |
+| Controller actions | a short verb, not the Laravel REST set | `chunk`, `show`, `send`, `restore` |
+| Constants | `UPPER_SNAKE_CASE`, typed in new code | `private const int CHUNK_SIZE = 20;` |
+| Database columns | snake_case | `partner_dialog_id` |
+| JSON and request fields | camelCase | `dialogId`, `createdAt` |
+| Files | PSR-4, one class per file | `app/Services/Message/SendService.php` |
 
-- Имена классов Request и Resource — уникальные в проекте: короткое имя становится именем схемы в OpenAPI.
-- При конфликте модели и ресурса — алиас: `App\Models\User as UserModel`, `App\Http\Resources\User as UserResource`.
+- Request and Resource class names are unique across the project: the short name becomes the schema name in OpenAPI.
+- When a model and a resource conflict, use an alias: `App\Models\User as UserModel`, `App\Http\Resources\User as UserResource`.
 
-### Типизация
+### Typing
 
-- Режим: `declare(strict_types=1);` в каждом PHP-файле.
-- Нативные типы у параметров, свойств и возврата; nullable — `?int`, union — с пробелами: `string | false`.
-- Только строгие сравнения; null — `=== null`, пустой массив — `=== []`. `empty()` и yoda-условия не используются.
-- PHPStan без baseline, `ignoreErrors` и `@phpstan-ignore`: ошибку исправляют типом.
+- Mode: `declare(strict_types=1);` in every PHP file.
+- Native types on parameters, properties and returns; nullable — `?int`, union — with spaces: `string | false`.
+- Strict comparisons only; null — `=== null`, empty array — `=== []`. `empty()` and yoda conditions are not used.
+- PHPStan without a baseline, `ignoreErrors` or `@phpstan-ignore`: fix the error with a type.
 
-| Ситуация | Как пишут |
+| Situation | How it is written |
 |---|---|
-| конфиг | `config()->string('…')`, `->integer()`, `->array()` |
-| ввод запроса | `$this->integer('offset')`, `$this->string('text')->toString()` |
-| текущий пользователь | `$this->currentUser()` в контроллере; иначе `/** @var User $user */ $user = Auth::user();` |
-| связь модели | `@return BelongsTo<User, $this>` |
-| коллекция | `@return Collection<int, Message>` — в интерфейсе и в реализации |
-| массив | `@return array<string, mixed>`, shapes `array{email: string}` |
+| config | `config()->string('…')`, `->integer()`, `->array()` |
+| request input | `$this->integer('offset')`, `$this->string('text')->toString()` |
+| current user | `$this->currentUser()` in a controller; otherwise `/** @var User $user */ $user = Auth::user();` |
+| model relation | `@return BelongsTo<User, $this>` |
+| collection | `@return Collection<int, Message>` — in both the interface and the implementation |
+| array | `@return array<string, mixed>`, shapes `array{email: string}` |
 
-- `/** @var int|null */` внутри массивов `rules()` и `toArray()` — подсказка типа для OpenAPI, не удалять.
-- PHPDoc, повторяющий нативный тип, не пишут. У моделей `@property` на все колонки и связи.
+- `/** @var int|null */` inside the `rules()` and `toArray()` arrays is a type hint for OpenAPI, do not remove it.
+- Do not write PHPDoc that repeats the native type. Models have `@property` for all columns and relations.
 
-### Структура файла
+### File structure
 
 ```php
 <?php
@@ -65,44 +65,44 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class ChunkRequest extends FormRequest
 {
-    // константы → свойства → конструктор → публичные методы → приватные
+    // constants → properties → constructor → public methods → private methods
 }
 ```
 
-- Импорты: классы, функции, константы; по одному `use` на строку. Глобальные классы — без `use`, с `\`: `\RuntimeException`.
-- Комментарии — на английском, про «почему».
-- Цикломатическая сложность метода не больше 10, вложенность не больше 5.
+- Imports: classes, functions, constants; one `use` per line. Global classes — without `use`, with `\`: `\RuntimeException`.
+- Comments are in English and explain the "why".
+- Cyclomatic complexity of a method is at most 10, nesting at most 5.
 
-### DI / Инъекция зависимостей
+### DI / Dependency injection
 
-- Паттерн: внедрение через конструктор, если зависимость нужна нескольким методам; через аргумент метода — для одного (`handle()` джоб и команд, `ProfileController`).
-- Репозитории — только по интерфейсу, `bind` в `RepositoriesServiceProvider`; сервисы — по конкретному классу.
-- Провайдеры регистрируются в `config/app.php`. `app()` и `resolve()` в `app/` не вызываются.
-- Фасады — для инфраструктуры: `Auth`, `DB`, `Storage`, `Log`, `Hash`, `Cache`.
+- Pattern: inject through the constructor if several methods need the dependency; through a method argument if only one does (`handle()` of jobs and commands, `ProfileController`).
+- Repositories — only by interface, `bind` in `RepositoriesServiceProvider`; services — by concrete class.
+- Providers are registered in `config/app.php`. `app()` and `resolve()` are not called in `app/`.
+- Facades are for infrastructure: `Auth`, `DB`, `Storage`, `Log`, `Hash`, `Cache`.
 
-### Где в проекте два стиля
+### Where the project has two styles
 
-Конструкторы (promotion + `readonly` или явные свойства), доступ к модели (репозиторий или прямой `Model::query()`), текущий пользователь (параметром или через `Auth::user()`), `Carbon\Carbon` или `Illuminate\Support\Carbon`: в проекте встречаются оба варианта; в новом коде следуй соседним файлам модуля, существующий код без просьбы не переписывай.
+Constructors (promotion + `readonly` or explicit properties), model access (a repository or direct `Model::query()`), the current user (as a parameter or via `Auth::user()`), `Carbon\Carbon` or `Illuminate\Support\Carbon`: both variants occur in the project; in new code follow the neighboring files of the module, and do not rewrite existing code unless asked.
 
-### Ошибки
+### Errors
 
-- Своих классов исключений и `try/catch` в `app/` нет: исключения доходят до `app/Exceptions/Handler.php`, ответ всегда JSON.
-- Отказ клиенту — исключение Symfony из контроллера или сервиса: `AccessDeniedHttpException`, `NotFoundHttpException`, `BadRequestHttpException`, сообщение на английском. Нет записи — `findOrFail()`.
-- Нарушенный инвариант или сбой инфраструктуры — `\LogicException`, `\InvalidArgumentException`, `\RuntimeException`.
-- Джоба: `public int $tries = 5; public int $backoff = 5;`, `failed(\Throwable $exception)` пишет `Log::error(…)`.
+- There are no custom exception classes and no `try/catch` in `app/`: exceptions reach `app/Exceptions/Handler.php`, and the response is always JSON.
+- Refusing a client — a Symfony exception from the controller or service: `AccessDeniedHttpException`, `NotFoundHttpException`, `BadRequestHttpException`, with the message in English. Missing record — `findOrFail()`.
+- A violated invariant or an infrastructure failure — `\LogicException`, `\InvalidArgumentException`, `\RuntimeException`.
+- Job: `public int $tries = 5; public int $backoff = 5;`, `failed(\Throwable $exception)` writes `Log::error(…)`.
 
-### Антипаттерны
+### Anti-patterns
 
-- `Application::configure()->withMiddleware()/withRouting()/withExceptions()`, `bootstrap/providers.php`: каркас старого образца — `Http/Kernel.php`, `Console/Kernel.php`, `Exceptions/Handler.php`.
-- Policies/gates и права в `authorize()`: владение сверяют вручную по `owner_id`.
-- Возврат модели из контроллера в обход Resource; чужой профиль без `Visibility`.
-- `env()` вне `config/`; джоба индексации без `->afterCommit()`.
-- Запись сообщения в обход `SendService` или только в одну из двух копий.
-- Попутное введение enum, `readonly class`, `$casts`.
+- `Application::configure()->withMiddleware()/withRouting()/withExceptions()`, `bootstrap/providers.php`: this is an old-style skeleton — `Http/Kernel.php`, `Console/Kernel.php`, `Exceptions/Handler.php`.
+- Policies/gates and permissions in `authorize()`: ownership is checked manually by `owner_id`.
+- Returning a model from a controller bypassing a Resource; another user's profile without `Visibility`.
+- `env()` outside `config/`; an indexing job without `->afterCommit()`.
+- Writing a message bypassing `SendService`, or to only one of the two copies.
+- Introducing enums, `readonly class` or `$casts` along the way.
 
-### Примеры
+### Examples
 
-Правильно (`MessagesController::send`, `SearchRequest`):
+Correct (`MessagesController::send`, `SearchRequest`):
 ```php
 $message = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
 
@@ -118,9 +118,9 @@ public function getText(): string
 }
 ```
 
-Неправильно:
+Incorrect:
 ```php
-// нет FormRequest, проверки owner_id и второй копии; событие внутри транзакции; наружу уходит модель
+// no FormRequest, owner_id check or second copy; event inside the transaction; the model is exposed
 return DB::transaction(function () use ($request) {
     $message = Message::create($request->all());
     event(new MessageSent($message->dialog));
@@ -129,10 +129,10 @@ return DB::transaction(function () use ($request) {
 });
 ```
 
-### Команды
+### Commands
 
-PHP и `vendor/bin` есть только в сервисе `app`; запуск — из корня основного дерева, не из `.worktrees/*`.
+PHP and `vendor/bin` exist only in the `app` service; run from the root of the main working tree, not from `.worktrees/*`.
 
-- Все линтеры: `make lint` (`make cs-check`, `make phpcs`, `make phpstan`); показать все ошибки сразу — `make -k lint`
-- Исправить стиль: `make cs-fix` (весь репозиторий) или `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/php-cs-fixer fix app/Services/Message/SendService.php`
-- Перед сдачей работы: `make check`
+- All linters: `make lint` (`make cs-check`, `make phpcs`, `make phpstan`); to show all errors at once — `make -k lint`
+- Fix style: `make cs-fix` (the whole repository) or `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/php-cs-fixer fix app/Services/Message/SendService.php`
+- Before handing over the work: `make check`

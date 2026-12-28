@@ -4,7 +4,7 @@
 - **Lang:** php 8.5
 - **Framework:** laravel 13
 - **DB:** postgres
-- **Frontend:** react (отдельный репозиторий ../social-frontend)
+- **Frontend:** react (separate repository ../social-frontend)
 - **Cache:** redis
 - **Queue:** rabbitmq
 - **Search:** elasticsearch
@@ -15,7 +15,7 @@ languages: [php]
 storage: [postgres, redis, rabbitmq, elasticsearch]
 api: [rest]
 
-PHP, composer и vendor/bin есть только в docker-compose сервисе `app`: команды запускать через make (`make test`, `make lint`, `make check`) или `docker-compose exec app …`, не на хосте.
+PHP, composer and vendor/bin exist only in the docker-compose service `app`: run commands through make (`make test`, `make lint`, `make check`) or `docker-compose exec app …`, not on the host.
 
 ## Key Paths
 - Source: app/
@@ -26,9 +26,9 @@ PHP, composer и vendor/bin есть только в docker-compose сервис
 —
 
 ## Known Issues
-- В тестах после включения `AuthenticateSession` перед `actingAs()` второго пользователя нужен `$this->flushSession()`, иначе его запрос получит 401.
-- Проверять код ветки из `.worktrees/<имя>` можно из корня основного дерева: `docker-compose exec -T -w /social/.worktrees/<имя> app …`; в worktree нужна своя копия `vendor/` и ссылка `.env`. `make` всегда проверяет основное дерево.
-- Отправка в диалог, удалённый параллельным запросом, после блокировки не перепроверяется (окно было и раньше).
+- In tests, since `AuthenticateSession` was enabled, `$this->flushSession()` is needed before `actingAs()` of a second user, otherwise that user's request gets 401.
+- Branch code in `.worktrees/<name>` can be checked from the root of the main working tree: `docker-compose exec -T -w /social/.worktrees/<name> app …`; the worktree needs its own copy of `vendor/` and a `.env` link. `make` always checks the main working tree.
+- Sending to a dialog deleted by a concurrent request is not re-checked after the lock is taken (the window existed before too).
 
 ## Last Updated
 2026-12-28 — fix-suspected-defects

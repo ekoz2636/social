@@ -1,14 +1,14 @@
-# Task: {название}
+# Task: {title}
 
 ## Description
-{описание задачи}
+{task description}
 
 ## Acceptance Criteria
-- [ ] {критерий 1}
-- [ ] {критерий 2}
+- [ ] {criterion 1}
+- [ ] {criterion 2}
 
 ## Priority
 {high | medium | low}
 
 ## Affected Modules
-{список модулей}
+{list of modules}

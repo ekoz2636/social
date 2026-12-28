@@ -1,4 +1,4 @@
-# Runtime-артефакты хуков и bootstrap — не для коммита
+# Runtime artifacts of hooks and bootstrap — not for commit
 .cache/
 memory/usage.jsonl
 memory/.hook-errors.log

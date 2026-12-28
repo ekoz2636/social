@@ -1,7 +1,7 @@
 ---
 name: "fix-code"
-description: "Диагностика и исправление бага"
-triggers: [баг, ошибка, fix, не работает, сломалось, regression]
+description: "Diagnoses and fixes a bug"
+triggers: [bug, error, fix, does not work, broken, regression]
 modes: [sequential, team]
 capture: partial
 user_prompts: true
@@ -73,50 +73,50 @@ Gate: confirm
 
 ### [sequential]
 
-Пути `plans/` и `reviews/` — от `.claude/output/`; `skills/`, `memory/`, `database/schema.sql` — от `.claude/`; `database/migrations/` — каталог проекта.
+Paths `plans/` and `reviews/` are relative to `.claude/output/`; `skills/`, `memory/`, `database/schema.sql` to `.claude/`; `database/migrations/` is a project directory.
 
 # Phase 1: DIAGNOSIS
 Agent(.claude/agents/analyst.md, subagent_type: "general-purpose"):
-  Вход: описание бага, memory/facts.md, memory/issues.md
-  Выход: .claude/output/plans/{task-slug}.md
-  Ограничение: read-only
-  Верни: summary (причина с файлом и строкой, план исправления, путь к диагнозу)
+  Input: bug description, memory/facts.md, memory/issues.md
+  Output: .claude/output/plans/{task-slug}.md
+  Constraint: read-only
+  Return: summary (cause with file and line, fix plan, path to the diagnosis)
 Gate: review
 
 # Phase 2: FIX
 Agent(.claude/agents/php-developer.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}.md
-  Выход: исправленные файлы кода
-  Ограничение: project-write
-  Верни: summary (файлы, суть исправления, статус make lint)
+  Input: .claude/output/plans/{task-slug}.md
+  Output: fixed code files
+  Constraint: project-write
+  Return: summary (files, essence of the fix, make lint status)
 Gate: silent
 
 # Phase 3: TESTS
 Agent(.claude/agents/php-test-developer.md, subagent_type: "general-purpose"):
-  Вход: исправленные файлы, описание бага
-  Выход: регрессионный тест, который падает без исправления
-  Ограничение: project-write (tests/, database/factories/)
-  Верни: summary (файл теста, результат make check)
+  Input: fixed files, bug description
+  Output: a regression test that fails without the fix
+  Constraint: project-write (tests/, database/factories/)
+  Return: summary (test file, make check result)
 Gate: silent
 
 # Phase 4: REVIEW
 Agent(.claude/agents/php-reviewer.md, subagent_type: "general-purpose"):
-  Вход: git diff и новые файлы
-  Выход: .claude/output/reviews/{task-slug}-php.md
-  Ограничение: read-only
-  Верни: summary (verdict, число замечаний, путь к отчёту)
-On BLOCK: php-developer исправляет → php-reviewer повторно (максимум 2 раза)
+  Input: git diff and new files
+  Output: .claude/output/reviews/{task-slug}-php.md
+  Constraint: read-only
+  Return: summary (verdict, number of findings, path to the report)
+On BLOCK: php-developer fixes → php-reviewer again (at most 2 times)
 Gate: confirm
 
-### Требования проекта (оба режима)
+### Project requirements (both modes)
 
-- PHP есть только в сервисе `app`: команды — `make …` или `docker-compose exec -T -e XDEBUG_MODE=off app …`, не на хосте.
-- Агентов запускай в основном дереве проекта, без worktree-изоляции: контейнеры видят только его, из `.worktrees/*` нельзя запускать `make` и `docker-compose`.
-- На рабочей БД запрещены `elasticsearch:createIndex`, `migrate:fresh`, `db:seed`.
-- Scope — только этот репозиторий; `../social-frontend` не трогать, граница — `docs/openapi.json`.
-- Диагностика не меняет рабочие данные: только чтение кода, логов и `SELECT`.
+- PHP exists only in the `app` service: run commands as `make …` or `docker-compose exec -T -e XDEBUG_MODE=off app …`, not on the host.
+- Run agents in the project's main working tree, without worktree isolation: containers see only that tree; `make` and `docker-compose` must not be run from `.worktrees/*`.
+- `elasticsearch:createIndex`, `migrate:fresh`, `db:seed` are prohibited on the working database.
+- Scope is this repository only; do not touch `../social-frontend`, the boundary is `docs/openapi.json`.
+- Diagnosis does not change working data: only read code and logs and run `SELECT`.
 
-После исправления:
-- изменён маршрут, FormRequest, Resource или миграция → `make openapi`; новая миграция → `make test-db-install`;
-- изменены джобы, события broadcasting, слушатели → `docker-compose restart queue reverb`;
-- перед REVIEW → `make check` зелёный; иначе это `test_fail`.
+After the fix:
+- a route, FormRequest, Resource or migration changed → `make openapi`; new migration → `make test-db-install`;
+- jobs, broadcasting events or listeners changed → `docker-compose restart queue reverb`;
+- before REVIEW → `make check` is green; otherwise it is `test_fail`.

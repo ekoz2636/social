@@ -1,7 +1,7 @@
 ---
 name: "api-docs"
-description: "Генерация API-контрактов"
-triggers: [документация, api docs, контракт]
+description: "Generates API contracts"
+triggers: [documentation, api docs, contract]
 modes: [sequential]
 capture: none
 user_prompts: true
@@ -29,17 +29,17 @@ agents:
 ### [sequential]
 
 # Phase 1: SCAN (lead, inline)
-Прочитай `routes/api.php` и `docs/openapi.json`, составь список эндпоинтов по запрошенной области (метод, путь, контроллер@метод, уровень доступа).
+Read `routes/api.php` and `docs/openapi.json`, list the endpoints of the requested area (method, path, controller@method, access level).
 
 # Phase 2: GENERATE
 Agent(.claude/agents/php-developer.md, subagent_type: "general-purpose"):
-  Вход: список эндпоинтов фазы 1, контроллеры, FormRequest, Resources, docs/openapi.json
-  Выход: .claude/output/contracts/{module}.md
-  Ограничение: read-only (код проекта и docs/openapi.json не менять; писать только в .claude/output/contracts/)
-  Верни: summary (число эндпоинтов, расхождения кода и схемы, путь к файлу)
+  Input: the endpoint list from phase 1, controllers, FormRequest, Resources, docs/openapi.json
+  Output: .claude/output/contracts/{module}.md
+  Constraint: read-only (do not change project code or docs/openapi.json; write only to .claude/output/contracts/)
+  Return: summary (number of endpoints, mismatches between code and schema, file path)
 
-### Требования проекта
+### Project requirements
 
-- Источник машинного контракта — `docs/openapi.json`, его генерирует Scramble (`make openapi`), руками не правят; проверка актуальности — `make openapi-check`. Если схема устарела, сообщи пользователю, а не правь файл в этом пайплайне.
-- Контракт в `.claude/output/contracts/` дополняет схему тем, чего в ней нет: 401/403 `account_deleted`, 419, 429, ошибки из сервисов (400/403/404), cookie-сессия + CSRF, событие `message-sent` на канале `dialog.<меньший id>.<больший id>`.
-- Поведение бери из кода, а не из предположений; `../social-frontend` не трогать.
+- The source of the machine-readable contract is `docs/openapi.json`; Scramble generates it (`make openapi`), it is not edited by hand; `make openapi-check` verifies it is up to date. If the schema is stale, tell the user instead of editing the file in this pipeline.
+- The contract in `.claude/output/contracts/` adds what the schema lacks: 401/403 `account_deleted`, 419, 429, errors from services (400/403/404), cookie session + CSRF, the `message-sent` event on the `dialog.<smaller id>.<larger id>` channel.
+- Take behavior from the code, not from assumptions; do not touch `../social-frontend`.

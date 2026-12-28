@@ -1,6 +1,6 @@
 ---
 name: "testing"
-description: "Паттерны тестирования, покрытие, фреймворки"
+description: "Testing patterns, coverage, frameworks"
 user-invocable: false
 ---
 
@@ -8,35 +8,35 @@ user-invocable: false
 
 ## Php
 
-### Фреймворк
+### Framework
 
-- Test runner: PHPUnit 13 (Pest нет)
-- Mock library: Mockery установлен, но моков в тестах нет; используются `Event::fake([...])`, `Storage::fake` (уже вызван в `TestCase`), `UploadedFile::fake()`
-- Assertion: PHPUnit и HTTP-assertions Laravel (`assertOk`, `assertJsonPath`, `assertSoftDeleted`)
-- Coverage: отчёт не настроен
+- Test runner: PHPUnit 13 (no Pest)
+- Mock library: Mockery is installed, but the tests contain no mocks; they use `Event::fake([...])`, `Storage::fake` (already called in `TestCase`), `UploadedFile::fake()`
+- Assertion: PHPUnit and Laravel HTTP assertions (`assertOk`, `assertJsonPath`, `assertSoftDeleted`)
+- Coverage: no report is configured
 
-### Команды
+### Commands
 
-PHP есть только в сервисе `app`; нужны запущенные `db` и `elasticsearch`. Запуск — из корня основного дерева: из `.worktrees/*` контейнеры проверят не тот код.
+PHP exists only in the `app` service; `db` and `elasticsearch` must be running. Run from the root of the main working tree: from `.worktrees/*` the containers will check the wrong code.
 
-- Запуск всех: `make test`
-- Один файл: `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit tests/Feature/Api/DialogTest.php`
-- Один тест: `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit --filter testForeignDialog`
-- Набор: `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit --testsuite Unit`
-- Подготовка базы — один раз и после новых миграций: `make test-db-install`
-- Перед сдачей работы: `make check` (lint + test + openapi-check)
-- С coverage, watch: не настроены
+- Run all: `make test`
+- One file: `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit tests/Feature/Api/DialogTest.php`
+- One test: `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit --filter testForeignDialog`
+- A suite: `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit --testsuite Unit`
+- Database preparation — once and after new migrations: `make test-db-install`
+- Before handing over the work: `make check` (lint + test + openapi-check)
+- With coverage, watch: not configured
 
-### Именование
+### Naming
 
-| Элемент | Конвенция | Пример |
+| Element | Convention | Example |
 |---------|-----------|--------|
-| Файлы | `XxxTest.php` | `DialogTest.php` |
-| Классы | `XxxTest extends TestCase`, без `final` | `Tests\Feature\Api\DialogTest` |
-| Методы | `testCamelCase(): void`, без `#[Test]` | `testForeignDialog` |
-| Наборы данных | `#[DataProvider('…')]` + `public static` метод с именованными наборами | `wrongDates` |
+| Files | `XxxTest.php` | `DialogTest.php` |
+| Classes | `XxxTest extends TestCase`, without `final` | `Tests\Feature\Api\DialogTest` |
+| Methods | `testCamelCase(): void`, without `#[Test]` | `testForeignDialog` |
+| Data sets | `#[DataProvider('…')]` + a `public static` method with named sets | `wrongDates` |
 
-### Шаблон теста
+### Test template
 
 ```php
 <?php
@@ -91,46 +91,46 @@ class DialogTest extends TestCase
 }
 ```
 
-### Данные
+### Data
 
-- `RefreshDatabase` и `DatabaseTransactions` не используются: тест сам удаляет свои строки через `forceDelete()` в `tearDown()`, порядок messages → dialogs → users. Созданное внутри метода — в `finally`.
-- База — реальный PostgreSQL `social_test`, индекс — реальный Elasticsearch `messages_test`. Предохранитель в `tests/TestCase.php` не обходить.
-- В фабриках явно `'deleted_at' => null` (иначе случайно удалены 10 % User и Dialog, 20 % Message) и `visibility_mode`, если от него зависит результат.
-- `DialogFactory` требует двух пользователей в базе; `MessageFactory` — явного `dialog_id`; `UserFactory::withAvatar()` ходит в сеть — не применять.
-- Полная пара диалогов — две строки с взаимными `partner_dialog_id`.
+- `RefreshDatabase` and `DatabaseTransactions` are not used: the test deletes its own rows with `forceDelete()` in `tearDown()`, in the order messages → dialogs → users. Anything created inside a method is deleted in `finally`.
+- The database is the real PostgreSQL `social_test`, the index is the real Elasticsearch `messages_test`. Do not bypass the safeguard in `tests/TestCase.php`.
+- In factories, set `'deleted_at' => null` explicitly (otherwise 10% of User and Dialog and 20% of Message are randomly deleted), and `visibility_mode` if the result depends on it.
+- `DialogFactory` requires two users in the database; `MessageFactory` requires an explicit `dialog_id`; `UserFactory::withAvatar()` accesses the network — do not use it.
+- A complete dialog pair is two rows with mutual `partner_dialog_id`.
 
-### Правила моков
+### Mocking rules
 
-- Внутренние классы не мокаются: контроллеры, сервисы и репозитории проверяются через HTTP.
-- `Event::fake` — всегда с перечислением событий: `Event::fake([MessageSent::class])`.
-- Очередь — `sync`, джобы индексации выполняются сразу; RabbitMQ и Redis не нужны.
-- Перед проверкой поиска — `$this->app->make(MessageIndex::class)->refresh()`, не `sleep()`.
-- CSRF в тестах фреймворк пропускает; проверка с ним — только в `CsrfTest`.
+- Internal classes are not mocked: controllers, services and repositories are tested through HTTP.
+- `Event::fake` — always with the events listed: `Event::fake([MessageSent::class])`.
+- The queue is `sync`, so indexing jobs run immediately; RabbitMQ and Redis are not needed.
+- Before checking search — `$this->app->make(MessageIndex::class)->refresh()`, not `sleep()`.
+- The framework skips CSRF in tests; checking with it happens only in `CsrfTest`.
 
-### Что проверять у эндпоинта
+### What to check for an endpoint
 
-Успех, 401 гостя, чужой объект (403 или 404 — по коду), 404, 422, удалённый профиль (`assertForbidden()->assertJsonPath('code', 'account_deleted')`); и ответ, и состояние базы. Запросы — без заголовка `Accept`.
+Success, 401 for a guest, another user's object (403 or 404 — according to the code), 404, 422, a deleted profile (`assertForbidden()->assertJsonPath('code', 'account_deleted')`); check both the response and the database state. Send requests without the `Accept` header.
 
-### Структура директорий
+### Directory structure
 
 ```
 tests/
-  TestCase.php        предохранитель базы и индекса, Storage::fake
-  Feature/Api/        тесты эндпоинтов — новые класть сюда
-  Feature/            более старый слой, MessageIndex, artisan-команды
-  Unit/               чистая логика по структуре app/, без обращений к базе
+  TestCase.php        database and index safeguard, Storage::fake
+  Feature/Api/        endpoint tests — put new ones here
+  Feature/            an older layer, MessageIndex, artisan commands
+  Unit/               pure logic following the app/ structure, no database access
 ```
 
 ### E2E
 
-Сценарии Playwright и unit-тесты фронтенда живут в `../social-frontend` — вне scope. Здесь только стенд: `make e2e-up`, `make e2e-reset`, `make e2e-down`.
+Playwright scenarios and frontend unit tests live in `../social-frontend` — out of scope. Only the environment is here: `make e2e-up`, `make e2e-reset`, `make e2e-down`.
 
-### Антипаттерны
+### Anti-patterns
 
-- `RefreshDatabase`, `DatabaseTransactions`, моки сервисов и репозиториев
-- `@depends` в docblock: судя по всему, в PHPUnit 13 не действует
-- `sleep()`, обращения к сети, фиксированный email, который уже занят другим тестом
-- `$this->userActing` из старых тестов: это тот же объект `$this`
-- Точное сравнение тела 403/404: при `APP_DEBUG=true` в нём есть `trace`
-- Запуск тестов в двух процессах одновременно: база и индексы общие
-- `elasticsearch:createIndex`, `migrate:fresh`, `db:seed` на рабочей БД
+- `RefreshDatabase`, `DatabaseTransactions`, mocks of services and repositories
+- `@depends` in a docblock: apparently has no effect in PHPUnit 13
+- `sleep()`, network access, a fixed email already taken by another test
+- `$this->userActing` from old tests: it is the same object as `$this`
+- Exact comparison of a 403/404 body: with `APP_DEBUG=true` it contains `trace`
+- Running tests in two processes at once: the database and indexes are shared
+- `elasticsearch:createIndex`, `migrate:fresh`, `db:seed` on the working database

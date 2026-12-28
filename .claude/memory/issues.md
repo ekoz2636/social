@@ -1,11 +1,11 @@
 # Known Issues
 
-Повторяющиеся проблемы, выявленные при ревью.
+Recurring problems found during review.
 
 | Date | Issue | Frequency | Resolution |
 |------|-------|-----------|------------|
-| 2026-12-28 | Массовая операция принимает список id, а владельца проверяет только у найденных строк (`messages/delete`) | 1 | В UPDATE и в джобу индекса уходят только id, прошедшие проверку; условия `owner_id`, `dialog_id`, `deleted_at IS NULL` повторяются в запросе |
-| 2026-12-28 | `(int)` от поля запроса вместо FormRequest: `"12abc"` принимается как 12 (`dialogs/delete`, `dialogs/restore`) | 1 | FormRequest с `required`, `integer`; мусор даёт 422 |
-| 2026-12-28 | Поле пароля не внесено в `$except` у `TrimStrings` (`new_password`) | 1 | Каждое новое поле с паролем добавлять в `$except` |
-| 2026-12-28 | Событие перечитывает «последнюю» строку из БД вместо той, что создана в запросе (`MessageSent`) | 1 | Созданную модель передавать в событие аргументом |
-| 2026-12-28 | Две строки `dialogs` обновляются в разном порядке у собеседников → взаимная блокировка при встречной отправке | 1 | Один `SELECT … ORDER BY id FOR UPDATE` на обе строки в начале транзакции |
+| 2026-12-28 | A bulk operation accepts a list of ids but checks the owner only for the rows it found (`messages/delete`) | 1 | Only ids that passed the check go into the UPDATE and the index job; the `owner_id`, `dialog_id`, `deleted_at IS NULL` conditions are repeated in the query |
+| 2026-12-28 | `(int)` cast of a request field instead of a FormRequest: `"12abc"` is accepted as 12 (`dialogs/delete`, `dialogs/restore`) | 1 | FormRequest with `required`, `integer`; garbage gives 422 |
+| 2026-12-28 | A password field is missing from `$except` in `TrimStrings` (`new_password`) | 1 | Add every new password field to `$except` |
+| 2026-12-28 | An event re-reads the "latest" row from the database instead of the one created in the request (`MessageSent`) | 1 | Pass the created model to the event as an argument |
+| 2026-12-28 | Two `dialogs` rows are updated in a different order by the two partners → deadlock when they send to each other at the same time | 1 | One `SELECT … ORDER BY id FOR UPDATE` for both rows at the start of the transaction |

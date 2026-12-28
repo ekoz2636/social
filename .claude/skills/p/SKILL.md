@@ -1,17 +1,17 @@
 ---
 name: "p"
-description: "Алиас для /pipeline"
+description: "Alias for /pipeline"
 user-invocable: true
-argument-hint: "[описание задачи]"
+argument-hint: "[task description]"
 ---
 
-> **CRITICAL: Имя директории `skills/p/` КОПИРОВАТЬ AS-IS.**
+> **CRITICAL: COPY the directory name `skills/p/` AS-IS.**
 
 # Skill: Pipeline Alias
 
-Вызови `/pipeline` с переданными аргументами.
+Invoke `/pipeline` with the arguments passed.
 
-Примеры:
+Examples:
 - `/p review` = `/pipeline review`
-- `/p срочно исправить баг` = `/pipeline срочно исправить баг`
-- `/p` = `/pipeline` (без аргументов)
+- `/p urgently fix a bug` = `/pipeline urgently fix a bug`
+- `/p` = `/pipeline` (no arguments)

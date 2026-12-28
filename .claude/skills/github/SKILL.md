@@ -1,92 +1,92 @@
 ---
 name: "github"
-description: "Интеграция с GitHub: issues, PR и статус CI через официальный GitHub MCP (mcp__github__*), репозиторий ekoz2636/social"
+description: "GitHub integration: issues, PRs and CI status via the official GitHub MCP (mcp__github__*), repository ekoz2636/social"
 user-invocable: false
 condition: "config.github_mcp"
 ---
 
-# Skill: GitHub — Маппинг операций
+# Skill: GitHub — Operation mapping
 
-## Доступ
+## Access
 
-- Репозиторий: `owner = ekoz2636`, `repo = social` (remote `origin`). Аккаунт — только `ekoz2636`.
-- Инструмент — официальный GitHub MCP-сервер (`github/github-mcp-server`, удалённый, `https://api.githubcopilot.com/mcp/`),
-  сервер `github` из `.mcp.json`; инструменты называются `mcp__github__<имя>`.
-- `gh` CLI на машине **не установлен** — команды `gh …` не использовать.
-- Набор инструментов ограничен списком в заголовке `X-MCP-Tools` в `.mcp.json`: только перечисленные ниже.
-  Инструментов push, merge, создания веток и файлов, запуска workflow в сессии нет намеренно.
-- Токен — fine-grained, только на этот репозиторий, Contents — read-only: push и merge им невозможны.
-- Перед первой операцией записи в сессии вызови `get_me` и убедись, что логин — `ekoz2636`.
-  Другой логин → остановиться и сообщить пользователю.
-- Если инструментов `mcp__github__*` нет или они отвечают 401 — в `.mcp.json` не вписан токен или он истёк.
-  Сообщить пользователю и остановиться; токен в чат не запрашивать.
-- Если сервер не стартует с ошибкой о неизвестном инструменте — GitHub переименовал инструмент:
-  сверить имена в `X-MCP-Tools` со списком в README `github/github-mcp-server`.
+- Repository: `owner = ekoz2636`, `repo = social` (remote `origin`). Account — only `ekoz2636`.
+- The tool is the official GitHub MCP server (`github/github-mcp-server`, remote, `https://api.githubcopilot.com/mcp/`),
+  server `github` from `.mcp.json`; the tools are named `mcp__github__<name>`.
+- The `gh` CLI is **not installed** on the machine — do not use `gh …` commands.
+- The tool set is limited by the list in the `X-MCP-Tools` header in `.mcp.json`: only those listed below.
+  Tools for push, merge, creating branches and files, and running workflows are absent from the session on purpose.
+- The token is fine-grained, for this repository only, Contents — read-only: it cannot push or merge.
+- Before the first write operation in a session, call `get_me` and make sure the login is `ekoz2636`.
+  A different login → stop and tell the user.
+- If the `mcp__github__*` tools are missing or respond with 401, the token is not set in `.mcp.json` or has expired.
+  Tell the user and stop; do not ask for the token in the chat.
+- If the server fails to start with an unknown tool error, GitHub has renamed a tool:
+  check the names in `X-MCP-Tools` against the list in the `github/github-mcp-server` README.
 
-Многие инструменты объединяют несколько операций и выбирают её параметром `method` — допустимые
-значения смотри в схеме самого инструмента.
+Many tools combine several operations and select one with the `method` parameter — see the allowed
+values in the schema of the tool itself.
 
 ## Pull Requests
-| Операция | Инструмент |
+| Operation | Tool |
 |----------|------------|
-| Создать PR | `create_pull_request` (owner, repo, title, body, head, base) |
-| PR, diff, файлы, статус проверок, ревью, комментарии | `pull_request_read` (выбор через `method`) |
-| Список PR | `list_pull_requests` |
-| Поиск PR | `search_pull_requests` |
-| Изменить заголовок, описание, состояние PR | `update_pull_request` |
-| Создать / отправить ревью | `pull_request_review_write`, строчные комментарии — `add_comment_to_pending_review` |
-| Ответить на комментарий ревью | `add_reply_to_pull_request_comment` |
-| Комментарий к PR | `add_issue_comment` (PR — это issue) |
+| Create a PR | `create_pull_request` (owner, repo, title, body, head, base) |
+| PR, diff, files, check status, reviews, comments | `pull_request_read` (selected via `method`) |
+| List PRs | `list_pull_requests` |
+| Search PRs | `search_pull_requests` |
+| Change the title, description or state of a PR | `update_pull_request` |
+| Create / submit a review | `pull_request_review_write`, line comments — `add_comment_to_pending_review` |
+| Reply to a review comment | `add_reply_to_pull_request_comment` |
+| Comment on a PR | `add_issue_comment` (a PR is an issue) |
 
 ## Issues
-| Операция | Инструмент |
+| Operation | Tool |
 |----------|------------|
-| Issue, комментарии, связанные данные | `issue_read` (выбор через `method`) |
-| Список issues | `list_issues` |
-| Поиск issues | `search_issues` |
-| Создать / изменить / закрыть issue | `issue_write` (выбор через `method`) |
-| Комментарий | `add_issue_comment` |
+| Issue, comments, related data | `issue_read` (selected via `method`) |
+| List issues | `list_issues` |
+| Search issues | `search_issues` |
+| Create / edit / close an issue | `issue_write` (selected via `method`) |
+| Comment | `add_issue_comment` |
 
 ## Actions / CI
-| Операция | Инструмент |
+| Operation | Tool |
 |----------|------------|
-| Список workflow, запусков, джоб | `actions_list` (выбор через `method`) |
-| Детали workflow, запуска, джобы | `actions_get` |
-| Логи джобы (в т.ч. упавшей) | `get_job_logs` |
+| List workflows, runs, jobs | `actions_list` (selected via `method`) |
+| Details of a workflow, run, job | `actions_get` |
+| Job logs (including a failed one) | `get_job_logs` |
 
-Перезапуск и ручной запуск workflow недоступны — попросить пользователя.
+Re-running and manually running a workflow are unavailable — ask the user.
 
-## Репозиторий (только чтение)
-| Операция | Инструмент |
+## Repository (read-only)
+| Operation | Tool |
 |----------|------------|
-| Файл из ветки на GitHub | `get_file_contents` |
-| Коммиты, один коммит | `list_commits`, `get_commit` |
-| Ветки | `list_branches` |
-| Поиск по коду | `search_code` |
-| Чей токен | `get_me` |
+| A file from a branch on GitHub | `get_file_contents` |
+| Commits, a single commit | `list_commits`, `get_commit` |
+| Branches | `list_branches` |
+| Code search | `search_code` |
+| Whose token it is | `get_me` |
 
-## Типовые сценарии
+## Typical scenarios
 
-### Создание PR
-1. Убедиться, что ветка уже запушена пользователем (push делает пользователь)
-2. `create_pull_request` → получить URL
-3. `pull_request_read` (статус проверок) → если CI упал, `actions_list` → `get_job_logs` по упавшей джобе
+### Creating a PR
+1. Make sure the user has already pushed the branch (the user does the push)
+2. `create_pull_request` → get the URL
+3. `pull_request_read` (check status) → if CI failed, `actions_list` → `get_job_logs` for the failed job
 
-### Работа с issue
-1. `issue_read` → прочитать контекст
-2. Реализовать → код/тесты через пайплайны
-3. `add_issue_comment` с итогом; закрытие — после подтверждения пользователя
+### Working with an issue
+1. `issue_read` → read the context
+2. Implement → code/tests through the pipelines
+3. `add_issue_comment` with the outcome; close only after the user confirms
 
-## Обработка ошибок
+## Error handling
 
-| Ошибка | Причина | Действие |
+| Error | Cause | Action |
 |--------|---------|----------|
-| 401 / Bad credentials | Нет токена, токен истёк или отозван | Сообщить пользователю, остановиться |
-| 403 / Resource not accessible by personal access token | Токену не выдано это право | Сообщить, какого права не хватает; не обходить |
-| 404 | Неверный repo/number или токен не на этот репозиторий | Проверить параметры |
-| 422 | Невалидные данные | Показать причину валидации |
+| 401 / Bad credentials | No token, or the token has expired or been revoked | Tell the user, stop |
+| 403 / Resource not accessible by personal access token | The token has not been granted this permission | Say which permission is missing; do not work around it |
+| 404 | Wrong repo/number, or the token is not for this repository | Check the parameters |
+| 422 | Invalid data | Show the validation reason |
 
-## Правила
-- **Push и merge выполняет пользователь.** Не пытаться получить их другим путём (другой инструмент, git на хосте).
-- Закрытие issue или PR (`issue_write`, `update_pull_request` со state closed) — только после подтверждения пользователя.
-- Формат PR body — Markdown с ## Summary и ## Test plan
+## Rules
+- **The user performs push and merge.** Do not try to get them another way (another tool, git on the host).
+- Closing an issue or PR (`issue_write`, `update_pull_request` with state closed) — only after the user confirms.
+- PR body format — Markdown with ## Summary and ## Test plan

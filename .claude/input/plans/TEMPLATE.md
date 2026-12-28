@@ -1,14 +1,14 @@
-# Plan: {название}
+# Plan: {title}
 
 ## Goal
-{цель плана}
+{goal of the plan}
 
 ## Steps
-1. {шаг 1}
-2. {шаг 2}
+1. {step 1}
+2. {step 2}
 
 ## Dependencies
-{зависимости}
+{dependencies}
 
 ## Risks
-{риски}
+{risks}

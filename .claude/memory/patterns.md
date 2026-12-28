@@ -1,6 +1,6 @@
 # Code Patterns
 
-Повторяющиеся паттерны кода, выявленные при разработке.
+Recurring code patterns found during development.
 
 ## Naming
 —

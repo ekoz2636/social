@@ -1,7 +1,7 @@
 ---
 name: "brainstorm"
-description: "Мозговой штурм: анализ идеи с нескольких ракурсов"
-triggers: [обсудим, идея, brainstorm, брейншторм, побрейнштормим, как лучше, варианты, подход, продумать, предложи]
+description: "Brainstorming: analyzes an idea from several angles"
+triggers: [let's discuss, idea, brainstorm, what is the best way, options, approach, think through, suggest]
 modes: [sequential, team]
 capture: partial
 user_prompts: true
@@ -50,72 +50,72 @@ agents:
 Agent(name="analyst")
   → SendMessage(to="main", summary="done + frame path", message="done + frame path")
 Gate: review
-# analyst переиспользуется в Phase 2 через SendMessage — контекст сохраняется
+# analyst is reused in Phase 2 via SendMessage — the context is kept
 
 # Phase 2: PERSPECTIVES (parallel)
-SendMessage(to="analyst", summary="phase 2 perspectives", message="Phase 2: PERSPECTIVES — дай perspective по frame, результат отправь php-architect")  # reuse from Phase 1
-# (если .claude/agents/storage-architect.md существует И has_storage)
+SendMessage(to="analyst", summary="phase 2 perspectives", message="Phase 2: PERSPECTIVES — give your perspective on the frame, send the result to php-architect")  # reuse from Phase 1
+# (if .claude/agents/storage-architect.md exists AND has_storage)
 Agent(name="storage-architect")
-# (если .claude/agents/devops.md существует)
+# (if .claude/agents/devops.md exists)
 Agent(name="devops")
 Agent(name="php-architect")
-  # after chain: architect ждёт ТОЛЬКО спавненных агентов.
-  # Если storage-architect/devops не спавнены (condition=false) — пропускаются в after list.
+  # after chain: architect waits ONLY for spawned agents.
+  # If storage-architect/devops are not spawned (condition=false), they are skipped in the after list.
   analyst → SendMessage(to="php-architect", summary="perspective", message="perspective")
-  storage-architect (если спавнен) → SendMessage(to="php-architect", summary="perspective", message="perspective")
-  devops (если спавнен) → SendMessage(to="php-architect", summary="perspective", message="perspective")
-  php-architect: consolidate все полученные perspectives → SendMessage(to="main", summary="options path", message="options path")
+  storage-architect (if spawned) → SendMessage(to="php-architect", summary="perspective", message="perspective")
+  devops (if spawned) → SendMessage(to="php-architect", summary="perspective", message="perspective")
+  php-architect: consolidate all received perspectives → SendMessage(to="main", summary="options path", message="options path")
 Gate: review
 
 # Phase 3: DECISION (lead inline)
-# Lead консолидирует результаты, формирует финальное решение
+# Lead consolidates the results and forms the final decision
 Gate: confirm
 
 ### [sequential]
 
 # Phase 1: FRAME
 Agent(.claude/agents/analyst.md, subagent_type: "general-purpose"):
-  Вход: описание идеи, .claude/memory/facts.md, .claude/memory/decisions/
-  Выход: .claude/output/plans/{task-slug}-frame.md
-  Ограничение: read-only
-  Верни: summary (проблема, ограничения, критерии выбора, открытые вопросы)
+  Input: idea description, .claude/memory/facts.md, .claude/memory/decisions/
+  Output: .claude/output/plans/{task-slug}-frame.md
+  Constraint: read-only
+  Return: summary (problem, constraints, selection criteria, open questions)
 Gate: review
 
 # Phase 2: PERSPECTIVES
-Сначала параллельно (`||`) три перспективы, затем свод архитектором.
+First three perspectives in parallel (`||`), then the architect consolidates them.
 
 Agent(.claude/agents/analyst.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}-frame.md
-  Выход: .claude/output/plans/{task-slug}-persp-analyst.md
-  Ограничение: read-only
-  Верни: summary (польза, scope, риски, путь)
+  Input: .claude/output/plans/{task-slug}-frame.md
+  Output: .claude/output/plans/{task-slug}-persp-analyst.md
+  Constraint: read-only
+  Return: summary (benefit, scope, risks, path)
 ||
 Agent(.claude/agents/storage-architect.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}-frame.md, .claude/skills/storage/SKILL.md
-  Выход: .claude/output/plans/{task-slug}-persp-storage.md
-  Ограничение: read-only (миграции не создавать)
-  Верни: summary (влияние на схему, индекс, очереди, путь)
+  Input: .claude/output/plans/{task-slug}-frame.md, .claude/skills/storage/SKILL.md
+  Output: .claude/output/plans/{task-slug}-persp-storage.md
+  Constraint: read-only (do not create migrations)
+  Return: summary (impact on the schema, index, queues, path)
 ||
 Agent(.claude/agents/devops.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}-frame.md
-  Выход: .claude/output/plans/{task-slug}-persp-devops.md
-  Ограничение: read-only
-  Верни: summary (влияние на окружение и CI, путь)
+  Input: .claude/output/plans/{task-slug}-frame.md
+  Output: .claude/output/plans/{task-slug}-persp-devops.md
+  Constraint: read-only
+  Return: summary (impact on the environment and CI, path)
 
 Agent(.claude/agents/php-architect.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}-frame.md и все .claude/output/plans/{task-slug}-persp-*.md
-  Выход: .claude/output/plans/{task-slug}-options.md
-  Ограничение: read-only (это варианты, а не план реализации: decisions не записывать)
-  Верни: summary (2–3 варианта с плюсами и минусами, рекомендация, путь)
+  Input: .claude/output/plans/{task-slug}-frame.md and all .claude/output/plans/{task-slug}-persp-*.md
+  Output: .claude/output/plans/{task-slug}-options.md
+  Constraint: read-only (these are options, not an implementation plan: do not record decisions)
+  Return: summary (2–3 options with pros and cons, recommendation, path)
 Gate: review
 
 # Phase 3: DECISION (lead, inline)
-Прочитай `{task-slug}-options.md`, сформулируй финальное решение и следующий шаг (какой pipeline запустить).
+Read `{task-slug}-options.md`, state the final decision and the next step (which pipeline to run).
 Gate: confirm
 
-### Требования проекта
+### Project requirements
 
-- Условия: `has_storage` — да (PostgreSQL, Redis, RabbitMQ, Elasticsearch), `has_devops_agent` — да.
-- Код не меняется ни на одной фазе.
-- Варианты не должны молча предполагать то, чего в проекте нет: Policies, Sanctum и токены, `Application::configure()`, production-деплой; если вариант это вводит — назвать это отдельным решением.
-- `../social-frontend` вне scope; влияние на `docs/openapi.json` отмечать.
+- Conditions: `has_storage` — yes (PostgreSQL, Redis, RabbitMQ, Elasticsearch), `has_devops_agent` — yes.
+- Code is not changed in any phase.
+- Options must not silently assume things the project does not have: Policies, Sanctum and tokens, `Application::configure()`, production deployment; if an option introduces one, name it as a separate decision.
+- `../social-frontend` is out of scope; note any impact on `docs/openapi.json`.

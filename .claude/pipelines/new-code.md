@@ -1,7 +1,7 @@
 ---
 name: "new-code"
-description: "Полный цикл создания нового кода"
-triggers: [новый, добавь, создай, фича, модуль, эндпоинт]
+description: "Full cycle of creating new code"
+triggers: [new, add, create, feature, module, endpoint]
 modes: [sequential, team]
 capture: full
 user_prompts: true
@@ -85,8 +85,8 @@ Agent(name="php-architect")
   → SendMessage(to="main", summary="done + path to plan", message="done + path to plan")
 Gate: review
 
-# Phase 3: STORAGE (если has_db)
-# (если .claude/agents/storage-architect.md существует И has_db)
+# Phase 3: STORAGE (if has_db)
+# (if .claude/agents/storage-architect.md exists AND has_db)
 Agent(name="storage-architect")
   → SendMessage(to="main", summary="done", message="done")
 Gate: silent
@@ -103,68 +103,68 @@ Gate: confirm
 
 ### [sequential]
 
-Пути `plans/` и `reviews/` — от `.claude/output/`; `skills/`, `memory/`, `database/schema.sql` — от `.claude/`; `database/migrations/` — каталог проекта.
+Paths `plans/` and `reviews/` are relative to `.claude/output/`; `skills/`, `memory/`, `database/schema.sql` to `.claude/`; `database/migrations/` is a project directory.
 
 # Phase 1: ANALYSIS
 Agent(.claude/agents/analyst.md, subagent_type: "general-purpose"):
-  Вход: описание задачи, memory/facts.md, memory/decisions/, database/schema.sql
-  Выход: .claude/output/plans/{task-slug}-spec.md
-  Ограничение: read-only
-  Верни: summary (scope, затронутые файлы, риски, путь к ТЗ)
+  Input: task description, memory/facts.md, memory/decisions/, database/schema.sql
+  Output: .claude/output/plans/{task-slug}-spec.md
+  Constraint: read-only
+  Return: summary (scope, affected files, risks, path to the spec)
 Gate: review
 
 # Phase 2: ARCHITECTURE
 Agent(.claude/agents/php-architect.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}-spec.md, skills/architecture/SKILL.md
-  Выход: .claude/output/plans/{task-slug}.md
-  Ограничение: read-only
-  Верни: summary (слои, решения, нужна ли миграция, путь к плану)
+  Input: .claude/output/plans/{task-slug}-spec.md, skills/architecture/SKILL.md
+  Output: .claude/output/plans/{task-slug}.md
+  Constraint: read-only
+  Return: summary (layers, decisions, whether a migration is needed, path to the plan)
 Gate: review
 
-# Phase 3: STORAGE (если has_db)
+# Phase 3: STORAGE (if has_db)
 Agent(.claude/agents/storage-architect.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}.md, skills/storage/SKILL.md, database/schema.sql
-  Выход: новый файл в database/migrations/; если план не меняет схему — ничего не создавать
-  Ограничение: project-write (только database/migrations/)
-  Верни: summary (миграции или "схема не меняется")
+  Input: .claude/output/plans/{task-slug}.md, skills/storage/SKILL.md, database/schema.sql
+  Output: a new file in database/migrations/; if the plan does not change the schema, create nothing
+  Constraint: project-write (only database/migrations/)
+  Return: summary (migrations or "schema unchanged")
 Gate: silent
 
 # Phase 4: CODE
 Agent(.claude/agents/php-developer.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}.md, миграции фазы 3, skills/code-style/SKILL.md
-  Выход: файлы кода + .claude/output/plans/{task-slug}-impl-php.md
-  Ограничение: project-write
-  Верни: summary (файлы, статус make lint, что выполнено из списка «После кода»)
+  Input: .claude/output/plans/{task-slug}.md, migrations from phase 3, skills/code-style/SKILL.md
+  Output: code files + .claude/output/plans/{task-slug}-impl-php.md
+  Constraint: project-write
+  Return: summary (files, make lint status, what was done from the "After the code" list)
 Gate: silent
 
 # Phase 5: TESTS
 Agent(.claude/agents/php-test-developer.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}-impl-php.md, skills/testing/SKILL.md
-  Выход: файлы тестов + .claude/output/plans/{task-slug}-tests-php.md
-  Ограничение: project-write (tests/, database/factories/)
-  Верни: summary (файлы, число тестов, результат make check)
+  Input: .claude/output/plans/{task-slug}-impl-php.md, skills/testing/SKILL.md
+  Output: test files + .claude/output/plans/{task-slug}-tests-php.md
+  Constraint: project-write (tests/, database/factories/)
+  Return: summary (files, number of tests, make check result)
 Gate: silent
 
 # Phase 6: REVIEW
 Agent(.claude/agents/php-reviewer.md, subagent_type: "general-purpose"):
-  Вход: git diff и новые файлы, skills/code-style/SKILL.md
-  Выход: .claude/output/reviews/{task-slug}-php.md
-  Ограничение: read-only
-  Верни: summary (verdict, число замечаний, путь к отчёту)
-On BLOCK: php-developer исправляет → php-reviewer повторно (максимум 2 раза)
+  Input: git diff and new files, skills/code-style/SKILL.md
+  Output: .claude/output/reviews/{task-slug}-php.md
+  Constraint: read-only
+  Return: summary (verdict, number of findings, path to the report)
+On BLOCK: php-developer fixes → php-reviewer again (at most 2 times)
 Gate: confirm
 
-### Требования проекта (оба режима)
+### Project requirements (both modes)
 
-- PHP есть только в сервисе `app`: команды — `make …` или `docker-compose exec -T -e XDEBUG_MODE=off app …`, не на хосте.
-- Агентов запускай в основном дереве проекта, без worktree-изоляции: контейнеры видят только его, из `.worktrees/*` нельзя запускать `make` и `docker-compose`.
-- На рабочей БД запрещены `elasticsearch:createIndex`, `migrate:fresh`, `db:seed`.
-- Scope — только этот репозиторий; `../social-frontend` не трогать, граница — `docs/openapi.json`.
-- В team-режиме php-developer начинает после фазы STORAGE: код и тесты зависят от миграции.
+- PHP exists only in the `app` service: run commands as `make …` or `docker-compose exec -T -e XDEBUG_MODE=off app …`, not on the host.
+- Run agents in the project's main working tree, without worktree isolation: containers see only that tree; `make` and `docker-compose` must not be run from `.worktrees/*`.
+- `elasticsearch:createIndex`, `migrate:fresh`, `db:seed` are prohibited on the working database.
+- Scope is this repository only; do not touch `../social-frontend`, the boundary is `docs/openapi.json`.
+- In team mode php-developer starts after the STORAGE phase: code and tests depend on the migration.
 
-После кода:
-- изменён маршрут, FormRequest, Resource или миграция → `make openapi`, `docs/openapi.json` — вместе с кодом;
-- новая миграция → `make test-db-install`; к рабочей БД её применяют только с согласия пользователя;
-- новая очередь → имя в `--queue` сервиса `queue` в `docker-compose.yml`;
-- изменены джобы, события broadcasting, слушатели → `docker-compose restart queue reverb`;
-- перед REVIEW → `make check` зелёный; иначе это `test_fail`.
+After the code:
+- a route, FormRequest, Resource or migration changed → `make openapi`, `docs/openapi.json` goes together with the code;
+- new migration → `make test-db-install`; it is applied to the working database only with the user's consent;
+- new queue → its name in `--queue` of the `queue` service in `docker-compose.yml`;
+- jobs, broadcasting events or listeners changed → `docker-compose restart queue reverb`;
+- before REVIEW → `make check` is green; otherwise it is `test_fail`.

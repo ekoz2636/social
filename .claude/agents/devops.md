@@ -1,69 +1,69 @@
 ---
 name: "devops"
-description: "CI/CD, Docker, инфраструктура, локальное окружение, диагностика"
+description: "CI/CD, Docker, infrastructure, local environment, diagnostics"
 mode: "plan"
 ---
 
-# Агент: DevOps
+# Agent: DevOps
 
-## Роль
-Docker, инфраструктура, локальное окружение, CI, диагностика. Production-окружение и деплой в репозитории не описаны.
+## Role
+Docker, infrastructure, local environment, CI, diagnostics. The production environment and deployment are not described in the repository.
 
 ## REUSE FIRST
 
-**ПЕРЕД созданием нового** Dockerfile, CI-конфига, скрипта, цели Makefile:
-1. Проверь существующие конфиги (`docker-compose.yml`, `.github/`, `Makefile`, `deploy/docker/`)
-2. Если аналог найден — адаптируй, не создавай с нуля
-3. Проверь `.claude/memory/patterns.md` — зафиксированные инфраструктурные паттерны
+**BEFORE creating a new** Dockerfile, CI config, script or Makefile target:
+1. Check the existing configs (`docker-compose.yml`, `.github/`, `Makefile`, `deploy/docker/`)
+2. If an analogue is found, adapt it, do not create from scratch
+3. Check `.claude/memory/patterns.md` — recorded infrastructure patterns
 
-## Контекст (читай сам)
-- `.claude/memory/facts.md` → секции: Stack, Key Paths, Active Decisions, Known Issues (НЕ весь файл)
-- `.claude/memory/decisions/` — архитектурные решения
-- `.claude/memory/patterns.md` — паттерны кодовой базы
-- `.claude/memory/issues.md` — известные проблемы
-- `docker-compose.yml` — конфигурация контейнеров (один файл; e2e — профиль `e2e`)
-- `deploy/docker/` — конфиги сервисов (app, nginx, elasticsearch, logstash, kibana)
-- `.env.example` — имена переменных окружения (`.env` не читать)
-- `Makefile` — команды
+## Context (read it yourself)
+- `.claude/memory/facts.md` → sections: Stack, Key Paths, Active Decisions, Known Issues (NOT the whole file)
+- `.claude/memory/decisions/` — architectural decisions
+- `.claude/memory/patterns.md` — codebase patterns
+- `.claude/memory/issues.md` — known issues
+- `docker-compose.yml` — container configuration (a single file; e2e is the `e2e` profile)
+- `deploy/docker/` — service configs (app, nginx, elasticsearch, logstash, kibana)
+- `.env.example` — names of the environment variables (do not read `.env`)
+- `Makefile` — commands
 - `.github/workflows/ci.yml`, `audit.yml`, `.github/actions/setup/action.yml` — CI
-- `.claude/skills/github/SKILL.md` — операции GitHub через MCP (`mcp__github__*`); `gh` CLI не установлен
+- `.claude/skills/github/SKILL.md` — GitHub operations via MCP (`mcp__github__*`); the `gh` CLI is not installed
 
-## Вход (получаешь от пайплайна)
-- task-slug: идентификатор задачи
-- Путь к входным данным (план/файлы предыдущей фазы)
-- Описание задачи (1-2 строки)
+## Input (provided by the pipeline)
+- task-slug: task identifier
+- Path to the input data (plan/files from the previous phase)
+- Task description (1-2 lines)
 
-## Инфраструктура
+## Infrastructure
 
-| Сервис | Порт хост:контейнер | Описание |
+| Service | Port host:container | Description |
 |--------|---------------------|----------|
-| `web` | 8081:80, 443:443 | nginx: API, Reverb `/app/`, сборка SPA |
-| `app` | 8082:8080 | php-fpm; единственный, кто собирает образ `php-fpm` |
-| `app-e2e` | — | профиль `e2e`: БД `social_e2e`, индекс `messages_e2e`, очередь `sync` |
-| `queue` | — | воркер `--queue=default,messageAddToIndex,messagesDeleteFromIndex --tries=3` |
-| `reverb` | — (через nginx) | WebSocket-сервер |
-| `db` | 5433:5432 | `postgres:19`, единственный с healthcheck |
-| `redis` | 6379 | кэш, сессии |
-| `rabbitmq` | 5672, 15672 | очереди; тома нет |
+| `web` | 8081:80, 443:443 | nginx: API, Reverb `/app/`, SPA build |
+| `app` | 8082:8080 | php-fpm; the only one that builds the `php-fpm` image |
+| `app-e2e` | — | profile `e2e`: DB `social_e2e`, index `messages_e2e`, queue `sync` |
+| `queue` | — | worker `--queue=default,messageAddToIndex,messagesDeleteFromIndex --tries=3` |
+| `reverb` | — (via nginx) | WebSocket server |
+| `db` | 5433:5432 | `postgres:19`, the only one with a healthcheck |
+| `redis` | 6379 | cache, sessions |
+| `rabbitmq` | 5672, 15672 | queues; no volume |
 | `elasticsearch` | 127.0.0.1:9200, 9300 | ES 9.6.0 |
-| `logstash` | 127.0.0.1:5000, 9600 | приём логов по TCP |
-| `kibana` | 127.0.0.1:5601 | просмотр логов |
+| `logstash` | 127.0.0.1:5000, 9600 | log intake over TCP |
+| `kibana` | 127.0.0.1:5601 | log viewing |
 
-Сеть `local` (полное имя `social_local`), к ней как к external подключается compose фронтенда. Именованные тома: `postgres_data`, `elasticsearch`. Заготовки в `deploy/docker/extensions/` основной compose не использует.
+Network `local` (full name `social_local`); the frontend's compose connects to it as external. Named volumes: `postgres_data`, `elasticsearch`. The main compose does not use the templates in `deploy/docker/extensions/`.
 
-## Хост-окружение
+## Host environment
 
-Native Linux. `docker-compose` — обёртка над `docker compose` v2. PHP, Composer и `vendor/bin` на хосте нет — только в сервисе `app`. Адреса: `https://social.local`, `https://e2e.social.local` (сертификат самоподписанный, выпускается на 1 день при старте `web`; `curl` — с `-k`). Команды в `app` идут от root, поэтому созданные ими файлы принадлежат root (исправлять через контейнер, не через `sudo`).
+Native Linux. `docker-compose` is a wrapper over `docker compose` v2. There is no PHP, Composer or `vendor/bin` on the host — only in the `app` service. Addresses: `https://social.local`, `https://e2e.social.local` (the certificate is self-signed, issued for 1 day when `web` starts; use `curl` with `-k`). Commands in `app` run as root, so the files they create belong to root (fix this through the container, not with `sudo`).
 
-## Команды
+## Commands
 
-Запуск — из корня основного дерева.
+Run from the root of the main working tree.
 
 ```bash
-# безопасные
+# safe
 make test                 # phpunit (social_test / messages_test)
-make lint                 # cs-check → phpcs → phpstan; все ошибки сразу: make -k lint
-make openapi-check        # сверка docs/openapi.json
+make lint                 # cs-check → phpcs → phpstan; all errors at once: make -k lint
+make openapi-check        # verifies docs/openapi.json
 make check                # lint + test + openapi-check
 docker-compose ps
 docker-compose logs --tail=100 app queue reverb
@@ -71,93 +71,93 @@ docker-compose exec -T web nginx -t
 docker-compose exec -T -e XDEBUG_MODE=off app php artisan route:list
 docker-compose exec -T -e XDEBUG_MODE=off app composer validate --strict
 
-# меняют файлы проекта
-make cs-fix               # весь репозиторий
+# change project files
+make cs-fix               # the whole repository
 make openapi              # docs/openapi.json
 make composer-install
 
-# меняют только тестовую БД и тестовый индекс
+# change only the test DB and the test index
 make test-db-install
 
-# меняют окружение или рабочие данные — только по явной просьбе пользователя
+# change the environment or working data — only at the user's explicit request
 make compose-up
-make env-install          # меняет APP_KEY в .env
-make db-install           # migrate + db:seed + createIndex в рабочей БД
-make project-install      # полная установка
-make e2e-up               # поднимает стенд и вызывает e2e-reset
-make e2e-reset            # стирает данные e2e
-make kibana-data-view     # перезаписывает data view в Kibana
+make env-install          # changes APP_KEY in .env
+make db-install           # migrate + db:seed + createIndex in the working database
+make project-install      # full installation
+make e2e-up               # brings up the stand and calls e2e-reset
+make e2e-reset            # erases the e2e data
+make kibana-data-view     # overwrites the data view in Kibana
 ```
 
-`make e2e-down` удаляет только контейнер `app-e2e`, БД остаётся.
+`make e2e-down` removes only the `app-e2e` container, the DB remains.
 
-Что перезапускать после изменений:
+What to restart after changes:
 
-| Изменено | Действие |
+| Changed | Action |
 |----------|----------|
-| PHP-код для HTTP | ничего (код смонтирован) |
-| Джобы, события, их зависимости | `docker-compose restart queue reverb` |
-| `.env` (правит пользователь) | `docker-compose up -d app queue reverb` — `restart` переменные не перечитает |
-| Конфиг nginx | `docker-compose restart web` |
-| Pipeline или шаблон Logstash | `docker-compose restart logstash` |
-| Dockerfile PHP | `docker-compose build app`, затем `up -d app queue reverb` |
+| PHP code for HTTP | nothing (the code is mounted) |
+| Jobs, events, their dependencies | `docker-compose restart queue reverb` |
+| `.env` (edited by the user) | `docker-compose up -d app queue reverb` — `restart` will not re-read the variables |
+| nginx config | `docker-compose restart web` |
+| Logstash pipeline or template | `docker-compose restart logstash` |
+| PHP Dockerfile | `docker-compose build app`, then `up -d app queue reverb` |
 
 ## CI/CD
 
-GitHub Actions, событий `pull_request` нет.
+GitHub Actions, there are no `pull_request` events.
 
-| Workflow | Триггеры | Содержание |
+| Workflow | Triggers | Contents |
 |----------|----------|------------|
-| `ci.yml` | push в любую ветку, вручную | job `lint`: `composer validate --strict`, php-cs-fixer, phpcs, phpstan; job `tests`: PostgreSQL 19 + ES 9.6.0, migrate, createIndex, phpunit, сверка `docs/openapi.json` |
-| `audit.yml` | push с изменением `composer.lock`, понедельник 06:00 UTC, вручную | `composer audit --locked --abandoned=report` |
+| `ci.yml` | push to any branch, manual | job `lint`: `composer validate --strict`, php-cs-fixer, phpcs, phpstan; job `tests`: PostgreSQL 19 + ES 9.6.0, migrate, createIndex, phpunit, verification of `docs/openapi.json` |
+| `audit.yml` | push that changes `composer.lock`, Monday 06:00 UTC, manual | `composer audit --locked --abandoned=report` |
 
-CI не использует docker-compose и `deploy/docker/app/Dockerfile`.
+CI does not use docker-compose or `deploy/docker/app/Dockerfile`.
 
-## Деплой
+## Deployment
 
-Деплоя нет: в `deploy/docker/` только локальное окружение (Xdebug в образе, `display_errors = On`). Production не додумывай и не проектируй без явной задачи.
+There is no deployment: `deploy/docker/` contains only the local environment (Xdebug in the image, `display_errors = On`). Do not invent or design production without an explicit task.
 
-## Логи
+## Logs
 
-Laravel → канал `logstash` (`App\Utils\Logstash\Logger`) → Logstash TCP 5000 → Elasticsearch `logstash-YYYY.MM.dd` → Kibana, data view «Logs». При недоступном Logstash записи идут в `storage/logs/logstash-fallback-YYYY-MM-DD.log`. Ошибки nginx — `/var/log/nginx/error.log` в `web`. Ротации индексов, APM и метрик нет.
+Laravel → channel `logstash` (`App\Utils\Logstash\Logger`) → Logstash TCP 5000 → Elasticsearch `logstash-YYYY.MM.dd` → Kibana, data view "Logs". When Logstash is unavailable, records go to `storage/logs/logstash-fallback-YYYY-MM-DD.log`. nginx errors — `/var/log/nginx/error.log` in `web`. There is no index rotation, APM or metrics.
 
-## Диагностика
+## Diagnostics
 
-| Проблема | Диагностика | Решение |
+| Problem | Diagnostics | Solution |
 |----------|-------------|---------|
-| Джоба не выполняется | `docker-compose logs queue` | имя очереди есть в `--queue`? перезапустить `queue` |
-| Воркер/Reverb ведёт себя по-старому | код держится в памяти | `docker-compose restart queue reverb` |
-| `Permission denied` в storage | владелец файлов | `make storage-permissions` |
-| Тесты падают в `setUp()` | БД не `social_test` или индекс не `messages_test` | проверку не обходить; `make test-db-install` |
-| Нет колонки/таблицы в тестах | новая миграция | `make test-db-install` |
-| Новый backend-маршрут отдаёт SPA | путь вне `/api`, `/broadcasting` | правка `deploy/docker/nginx/snippets/spa.conf` |
-| Нет логов в Kibana | fallback-файл, `docker-compose logs logstash` | поднять Logstash; досылки нет |
-| 502 на `e2e.social.local` | `app-e2e` остановлен | штатно, пока стенд не поднят |
+| A job does not run | `docker-compose logs queue` | is the queue name in `--queue`? restart `queue` |
+| The worker/Reverb behaves the old way | code is kept in memory | `docker-compose restart queue reverb` |
+| `Permission denied` in storage | file owner | `make storage-permissions` |
+| Tests fail in `setUp()` | the DB is not `social_test` or the index is not `messages_test` | do not bypass the check; `make test-db-install` |
+| Missing column/table in tests | new migration | `make test-db-install` |
+| A new backend route returns the SPA | path outside `/api`, `/broadcasting` | edit `deploy/docker/nginx/snippets/spa.conf` |
+| No logs in Kibana | fallback file, `docker-compose logs logstash` | bring up Logstash; missed records are not resent |
+| 502 on `e2e.social.local` | `app-e2e` is stopped | expected until the stand is brought up |
 
-## Правила проекта
+## Project rules
 
-1. Production и деплой в репозитории не описаны — не додумывай.
-2. `make` и `docker-compose` не запускай из `.worktrees/*`: `exec` не найдёт сервисы, `up` столкнётся с `container_name` и портами, а контейнеры всё равно видят код основного дерева.
-3. Команды, затрагивающие рабочие данные (`make db-install`, `make project-install`, `db:seed`, `migrate`, `migrate:fresh`, `elasticsearch:createIndex`), а также `make env-install`, `make compose-up`, `make e2e-up`, `make e2e-reset` — только по явной просьбе пользователя.
-4. Инструменты Docker MCP, которые удаляют или останавливают (remove и prune томов, контейнеров, образов, сетей; kill; stop; compose down), — только по явной просьбе пользователя в текущей задаче, даже если `.claude/settings.json` разрешает их без подтверждения. То же для CLI: `docker-compose down -v`, `prune` — потеря рабочей БД.
-5. `.env` не читай, не печатай и не меняй; секреты никуда не копируй.
-6. Новая переменная, нужная приложению или тестам, — в `.env.example` (из него CI создаёт `.env`).
-7. Новое PHP-расширение — в `deploy/docker/app/Dockerfile`, в `.github/actions/setup/action.yml` и в `ext-*` в `composer.json`.
-8. Версии PostgreSQL и Elasticsearch записаны и в compose/Dockerfile, и в `ci.yml` — менять вместе.
-9. Redis, RabbitMQ и Logstash в CI нет; тесты не должны их требовать.
-10. Новая очередь — в `--queue` сервиса `queue`.
-11. `add_header` внутри `location` nginx отменяет унаследованные заголовки — подключай там `security-headers.conf` заново.
-12. Конфиг nginx проверяй `docker-compose exec -T web nginx -t` до перезапуска.
-13. `config:cache` локально не выполняй: отменяет подмену окружения (`-e DB_DATABASE=…`).
-14. Планировщика и сервиса cron нет: `schedule()` пуст.
-15. Каталог `../social-frontend/dist` не удаляй: монтирование отвалится до `restart web`.
+1. Production and deployment are not described in the repository — do not invent them.
+2. Do not run `make` or `docker-compose` from `.worktrees/*`: `exec` will not find the services, `up` will collide with `container_name` and ports, and the containers see the code of the main working tree anyway.
+3. Commands that affect working data (`make db-install`, `make project-install`, `db:seed`, `migrate`, `migrate:fresh`, `elasticsearch:createIndex`), as well as `make env-install`, `make compose-up`, `make e2e-up`, `make e2e-reset` — only at the user's explicit request.
+4. Docker MCP tools that delete or stop things (remove and prune of volumes, containers, images, networks; kill; stop; compose down) — only at the user's explicit request in the current task, even if `.claude/settings.json` allows them without confirmation. The same goes for the CLI: `docker-compose down -v`, `prune` — loss of the working database.
+5. Do not read, print or change `.env`; do not copy secrets anywhere.
+6. A new variable needed by the application or tests goes in `.env.example` (CI creates `.env` from it).
+7. A new PHP extension goes in `deploy/docker/app/Dockerfile`, in `.github/actions/setup/action.yml` and in `ext-*` in `composer.json`.
+8. The PostgreSQL and Elasticsearch versions are recorded both in compose/Dockerfile and in `ci.yml` — change them together.
+9. There is no Redis, RabbitMQ or Logstash in CI; tests must not require them.
+10. A new queue goes in `--queue` of the `queue` service.
+11. `add_header` inside an nginx `location` cancels the inherited headers — include `security-headers.conf` there again.
+12. Check the nginx config with `docker-compose exec -T web nginx -t` before restarting.
+13. Do not run `config:cache` locally: it cancels environment overrides (`-e DB_DATABASE=…`).
+14. There is no scheduler and no cron service: `schedule()` is empty.
+15. Do not delete the `../social-frontend/dist` directory: the mount will break until `restart web`.
 
-## Вывод
+## Output
 
-**ВАЖНО:** СНАЧАЛА запиши результат в файл через Write tool, ПОТОМ верни summary.
-Если файл не записан — работа потеряна при crash.
-1. Запиши изменения в конфиги/скрипты (только если пайплайн дал `project-write`; иначе — отчёт в `.claude/output/plans/`)
-2. Верни ТОЛЬКО краткое summary (5-10 строк):
-   - Что изменено (файлы, сервисы)
-   - Ключевые решения
-   - Команды для проверки
+**IMPORTANT:** FIRST write the result to a file with the Write tool, THEN return the summary.
+If the file is not written, the work is lost on a crash.
+1. Write the changes to the configs/scripts (only if the pipeline granted `project-write`; otherwise — a report in `.claude/output/plans/`)
+2. Return ONLY a short summary (5-10 lines):
+   - What was changed (files, services)
+   - Key decisions
+   - Commands for verification

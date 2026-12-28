@@ -1,32 +1,32 @@
 ---
 name: "memory"
-description: "Трёхуровневая система памяти проекта"
+description: "Three-level project memory system"
 user-invocable: false
 ---
 
-# Skill: Memory — Трёхуровневая система памяти проекта
+# Skill: Memory — Three-level project memory system
 
-## Уровни
+## Levels
 
 ### 1. Facts (`memory/facts.md`)
-Текущие факты проекта: стек, пути, активные решения, известные проблемы.
-- Обновляется агентами после значимых изменений
-- Читается ПЕРВЫМ при старте любой задачи
-- Один файл, компактный, актуальный
+Current project facts: stack, paths, active decisions, known issues.
+- Updated by agents after significant changes
+- Read FIRST at the start of any task
+- One file, compact, up to date
 
 ### 2. Decisions (`memory/decisions/`)
-Архитектурные решения в формате ADR-lite.
-- Файл: `{YYYY-MM-DD}-{slug}.md`
-- Содержит: контекст, решение, альтернативы, последствия
-- Записывается Architect при планировании, пайплайнами в фазе CAPTURE
-- Максимум 20 активных, остальные в archive
+Architectural decisions in ADR-lite format.
+- File: `{YYYY-MM-DD}-{slug}.md`
+- Contains: context, decision, alternatives, consequences
+- Written by the Architect during planning and by pipelines in the CAPTURE phase
+- At most 20 active, the rest go to archive
 
 ### 3. Archive (`memory/decisions/archive/`)
-Устаревшие decisions (старше 30 дней или вытесненные).
-- Автоматическая ротация через `maintain-memory.sh`
-- Доступны для поиска при необходимости
+Outdated decisions (older than 30 days or displaced).
+- Rotated automatically by `maintain-memory.sh`
+- Available for search when needed
 
-## Формат Decision
+## Decision format
 
 ```
 # Decision: {title}
@@ -36,48 +36,48 @@ user-invocable: false
 **Author:** {agent}
 
 ## Context
-{Почему возник вопрос}
+{Why the question came up}
 
 ## Decision
-{Что решили}
+{What was decided}
 
 ## Alternatives
-{Что рассматривали}
+{What was considered}
 
 ## Consequences
-{Что это означает для проекта}
+{What it means for the project}
 ```
 
 ### 4. Patterns (`memory/patterns.md`)
-Повторяющиеся паттерны кода, выявленные при разработке: naming, architecture, error handling.
-- Обновляется Developer и Architect при обнаружении паттернов
-- Читается Developer, Test-Developer, Reviewer для consistency
+Recurring code patterns found during development: naming, architecture, error handling.
+- Updated by the Developer and Architect when they find patterns
+- Read by the Developer, Test-Developer, Reviewer for consistency
 
 ### 5. Issues (`memory/issues.md`)
-Известные повторяющиеся проблемы, выявленные при ревью.
-- Формат: таблица Date / Issue / Frequency / Resolution
-- Обновляется Reviewer при обнаружении повторяющихся проблем
-- Читается Analyst (для диагностики), Developer (для избежания)
+Known recurring problems found during review.
+- Format: table Date / Issue / Frequency / Resolution
+- Updated by the Reviewer when recurring problems are found
+- Read by the Analyst (for diagnosis) and the Developer (for avoidance)
 
-## Правила записи
-- Пиши decision только для архитектурно-значимых решений (не для каждого бага)
-- Обновляй facts.md после каждого нового decision
-- Не дублируй информацию между facts и decisions
-- Slug в имени файла — kebab-case, 3-5 слов максимум
+## Writing rules
+- Write a decision only for architecturally significant choices (not for every bug)
+- Update facts.md after every new decision
+- Do not duplicate information between facts and decisions
+- The slug in the file name is kebab-case, 3-5 words at most
 
-## Правила чтения
-- Агент ВСЕГДА читает `facts.md` перед началом работы
-- Decisions читаются при планировании (Architect) и ревью (Reviewer)
-- Archive читается только при явном поиске контекста
+## Reading rules
+- An agent ALWAYS reads `facts.md` before starting work
+- Decisions are read during planning (Architect) and review (Reviewer)
+- Archive is read only when explicitly searching for context
 
-## issues.md — правила
-- Максимум 30 строк в таблице
-- Одинаковый Issue → увеличь Frequency, НЕ дублируй строку
-- При добавлении: если >30 строк — удали resolved (Resolution != "")
-- Если все resolved и >30 — удали самые старые
+## issues.md — rules
+- At most 30 rows in the table
+- Same Issue → increase Frequency, do NOT duplicate the row
+- When adding: if there are >30 rows, delete resolved ones (Resolution != "")
+- If all are resolved and there are >30, delete the oldest
 
-## Антипаттерны
-- Записывать каждое мелкое изменение как decision
-- Дублировать код или конфиги в facts.md
-- Игнорировать facts.md при старте задачи
-- Оставлять устаревшие facts без обновления
+## Anti-patterns
+- Recording every small change as a decision
+- Duplicating code or configs in facts.md
+- Ignoring facts.md at the start of a task
+- Leaving outdated facts without an update

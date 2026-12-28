@@ -1,118 +1,118 @@
-# Ревью: fix-suspected-defects (ветка `fixes`)
+# Review: fix-suspected-defects (branch `fixes`)
 
-Дата: 2026-12-28. Ветка `fixes`, HEAD `6f72f07`, 19 коммитов поверх master (`87a4eed`). Код читался из `.worktrees/fixes`. Код, тесты и git не менялись.
+Date: 2026-12-28. Branch `fixes`, HEAD `6f72f07`, 19 commits on top of master (`87a4eed`). The code was read from `.worktrees/fixes`. Code, tests and git were not changed.
 
-## Итог
+## Summary
 
-Блокирующих замечаний нет. Все 11 дефектов закрыты, в том числе в вариантах вне тестов, которые я разобрал чтением. Новых дыр в проверке владельца и ложных тестов не нашёл. Два WARN и несколько INFO.
+There are no blocking findings. All 11 defects are closed, including in variants outside the tests, which I worked through by reading. I found no new holes in the owner check and no false tests. Two WARN and several INFO.
 
-Чего я не проверял: что каждый новый тест падает на master. Для этого нужен checkout, а он запрещён; оценка тестов ниже — по чтению.
+What I did not verify: that each new test fails on master. That requires a checkout, which is forbidden; the assessment of the tests below is based on reading.
 
-## Замечания
+## Findings
 
-| # | Направление | Severity | Файл:строка | Проблема | CWE | Рекомендация |
+| # | Area | Severity | File:line | Problem | CWE | Recommendation |
 |---|-------------|----------|-------------|----------|-----|--------------|
-| 1 | Безопасность | WARN | `app/Services/Message/DeleteService.php:50-59` | После правки владелец проверяется только у сообщений (`messages.owner_id`). `dialogs.owner_id` больше не сверяется, хотя ниже диалог изменяется (`updateUpdatedAt($dialogId)`). На согласованных данных это равносильно: `owner_id` сообщения всегда равен владельцу его диалога. На несогласованных (фабрики, ручные правки) пользователь сдвинет `updated_at` чужого диалога. На master проверка диалога была. | CWE-639 | В `Dialog::query()->findOrFail($dialogId, ['id'])` добавить условие `owner_id = $user->id` или выбрать `owner_id` и сравнить (403). Одна строка, запросов не прибавляет. |
-| 2 | Архитектура | WARN | `app/Events/MessageSent.php:31`, `app/Http/Kernel.php:36,47` | Изменён класс события broadcasting. Подтверждения `docker-compose restart queue reverb` я не нашёл: отчёта разработчика нет, в state-файле только статусы фаз. Пока ветка в worktree, контейнеры всё равно держат код master. | — | После слияния в основное дерево выполнить `docker-compose restart queue reverb`. Формат сериализованного события совместим в обе стороны (свойства те же), потерь в очереди не будет. |
-| 3 | Бизнес-логика | INFO | `app/Http/Kernel.php:47` | Гонка, присущая `AuthenticateSession`: если в той же сессии параллельно со сменой пароля идёт другой запрос, начатый до неё и завершившийся после, он запишет в сессию старый хеш. Следующий запрос получит 401 уже на устройстве, которое меняло пароль. Окно узкое, последствие — повторный вход. | — | Принять как есть. Если проявится — блокировка сессии на маршруте `change-password`. |
-| 4 | Бизнес-логика | INFO | `app/Services/Message/SendService.php:62-63` | Блокировка берётся с `withTrashed()`, и после неё не перепроверяется, что диалог отправителя не удалён. Если диалог удалили между чтением без блокировки и блокировкой, сообщение уйдёт в удалённый диалог. Окно было и на master. | — | Не чинить в этой ветке. |
-| 5 | Тесты | INFO | `tests/Feature/Api/MessageSendLockTest.php:97-101` | Проверка текста SQL (`where "id" in (?, ?)`, `order by "id" asc for update`) привязана к реализации и к грамматике билдера. Поведенческая часть (обе строки заблокированы до первой вставки сообщения) в тесте есть; порядок блокировок иначе не проверить. | — | Оставить. При смене способа блокировки тест придётся переписать. |
-| 6 | Тесты | INFO | `tests/Feature/Api/MessageSentTest.php`, `MessageSendLockTest.php` | Отправка через API при `QUEUE_CONNECTION=sync` добавляет документы в `messages_test`; `tearDown()` удаляет строки, документы остаются. Так же ведёт себя `DialogTest` на master. Другим тестам не мешает: поиск фильтрует по `dialog_id` и перечитывает строки из БД. | — | По желанию — удалять документы в `tearDown()`, как в `MessageDeleteTest`. |
-| 7 | Контракт | INFO | — | Изменения, видимые фронтенду, перечислены ниже. Все соответствуют утверждённому плану. | — | `make api-sync` во фронтенде после слияния. |
+| 1 | Security | WARN | `app/Services/Message/DeleteService.php:50-59` | After the change the owner is checked only on the messages (`messages.owner_id`). `dialogs.owner_id` is no longer compared, although the dialog is modified further down (`updateUpdatedAt($dialogId)`). On consistent data this is equivalent: a message's `owner_id` always equals the owner of its dialog. On inconsistent data (factories, manual edits) a user will shift the `updated_at` of someone else's dialog. Master did have the dialog check. | CWE-639 | Add the condition `owner_id = $user->id` to `Dialog::query()->findOrFail($dialogId, ['id'])`, or select `owner_id` and compare (403). One line, adds no queries. |
+| 2 | Architecture | WARN | `app/Events/MessageSent.php:31`, `app/Http/Kernel.php:36,47` | A broadcasting event class was changed. I found no confirmation of `docker-compose restart queue reverb`: there is no developer report, and the state file has only phase statuses. While the branch is in a worktree, the containers hold the master code anyway. | — | After merging into the main working tree, run `docker-compose restart queue reverb`. The format of the serialized event is compatible in both directions (the properties are the same), nothing in the queue will be lost. |
+| 3 | Business logic | INFO | `app/Http/Kernel.php:47` | A race inherent in `AuthenticateSession`: if another request in the same session runs in parallel with the password change, having started before it and finished after it, it will write the old hash to the session. The next request will get 401 on the very device that changed the password. The window is narrow, the consequence is logging in again. | — | Accept as is. If it shows up — session locking on the `change-password` route. |
+| 4 | Business logic | INFO | `app/Services/Message/SendService.php:62-63` | The lock is taken with `withTrashed()`, and after it there is no recheck that the sender's dialog is not deleted. If the dialog was deleted between the read without a lock and the lock, the message will go to a deleted dialog. The window existed on master too. | — | Do not fix in this branch. |
+| 5 | Tests | INFO | `tests/Feature/Api/MessageSendLockTest.php:97-101` | The check of the SQL text (`where "id" in (?, ?)`, `order by "id" asc for update`) is tied to the implementation and to the builder's grammar. The test does have the behavioral part (both rows are locked before the first message insert); the lock order cannot be checked any other way. | — | Keep. If the locking method changes, the test will have to be rewritten. |
+| 6 | Tests | INFO | `tests/Feature/Api/MessageSentTest.php`, `MessageSendLockTest.php` | Sending through the API with `QUEUE_CONNECTION=sync` adds documents to `messages_test`; `tearDown()` deletes the rows, the documents remain. `DialogTest` on master behaves the same way. It does not interfere with other tests: the search filters by `dialog_id` and re-reads the rows from the DB. | — | Optionally, delete the documents in `tearDown()`, as in `MessageDeleteTest`. |
+| 7 | Contract | INFO | — | The changes visible to the frontend are listed below. All match the approved plan. | — | `make api-sync` in the frontend after the merge. |
 
-## Проверка исправлений по пунктам
+## Checking the fixes by item
 
-### Удаление сообщений (п. 3)
+### Message deletion (item 3)
 
-- `DeleteService` выбирает `id, dialog_id, owner_id` только активных сообщений и дальше работает только с ними. Несуществующие и удалённые id в `massDelete()` и в джобу не попадают.
-- `UPDATE` повторно проверяет `dialog_id`, `owner_id` и `deleted_at IS NULL`. Окно между `SELECT` и `UPDATE` закрыто: в списке только id, существовавшие на момент проверки. Чужая строка, появившаяся позже, в него попасть не может.
-- Джоба индекса получает проверенные id, а не исходный список. Сценарий 3б (диапазон будущих id) закрыт.
-- Если своё сообщение удалили параллельно, `UPDATE` его пропустит, а повторное удаление из индекса идемпотентно.
-- Коды ответов: 404, 400, 403, 404 для своего удалённого диалога сохранены. Чужое сообщение в чужом удалённом диалоге теперь даёт 403 без id диалога.
-- Другого вызова `massDelete()` в `app/` нет.
+- `DeleteService` selects `id, dialog_id, owner_id` of active messages only and from then on works only with them. Nonexistent and deleted ids do not reach `massDelete()` or the job.
+- The `UPDATE` rechecks `dialog_id`, `owner_id` and `deleted_at IS NULL`. The window between `SELECT` and `UPDATE` is closed: the list contains only ids that existed at the time of the check. Someone else's row that appears later cannot get into it.
+- The index job receives the checked ids, not the original list. Scenario 3b (a range of future ids) is closed.
+- If your own message was deleted in parallel, the `UPDATE` will skip it, and repeated deletion from the index is idempotent.
+- Response codes: 404, 400, 403, and 404 for your own deleted dialog are preserved. Someone else's message in someone else's deleted dialog now gives 403 without the dialog id.
+- There is no other call to `massDelete()` in `app/`.
 
-### Блокировки в `SendService` (п. 7, 8)
+### Locks in `SendService` (items 7, 8)
 
-- Обе строки блокируются одним `SELECT … WHERE id IN (…) ORDER BY id FOR UPDATE`. Встречные отправки берут блокировки в одном порядке.
-- Первая отправка: второй параллельный запрос ждёт строку своего диалога, после коммита первого получает её обновлённую версию (READ COMMITTED) с заполненным `partner_dialog_id` и зеркальный диалог не создаёт. Дополнительная блокировка новой строки порядок не нарушает.
-- Другие пути, трогающие `dialogs`:
-  - удаление сообщений — блокирует строки `messages`, затем одну строку `dialogs`;
-  - удаление и восстановление диалога — одна строка `dialogs`;
-  - удаление профиля — строка `users`, с `FOR KEY SHARE` от вставок не конфликтует.
-  Ни один из них не держит то, чего ждёт отправка, поэтому цикла ожидания нет.
-- Удалённая зеркальная копия блокируется (`withTrashed()`), отправка в неё работает как на master.
-- Несвязанная пара диалогов (обе копии есть, ссылки нет) по-прежнему даёт 500 на `UNIQUE`. Это оговорено в плане как вне scope.
+- Both rows are locked with a single `SELECT … WHERE id IN (…) ORDER BY id FOR UPDATE`. Opposing sends take the locks in the same order.
+- First send: the second parallel request waits for its own dialog's row, after the first one commits it gets the updated version of that row (READ COMMITTED) with `partner_dialog_id` filled in, and does not create a mirror dialog. The additional lock on the new row does not violate the order.
+- Other paths that touch `dialogs`:
+  - message deletion — locks `messages` rows, then one `dialogs` row;
+  - dialog deletion and restoration — one `dialogs` row;
+  - profile deletion — a `users` row, does not conflict with the `FOR KEY SHARE` from inserts.
+  None of them holds what a send waits for, so there is no wait cycle.
+- A deleted mirror copy is locked (`withTrashed()`), sending to it works as on master.
+- An unlinked pair of dialogs (both copies exist, no link) still gives 500 on `UNIQUE`. The plan states this as out of scope.
 
-### `MessageSent` (п. 2)
+### `MessageSent` (item 2)
 
-- Событие получает копию получателя, созданную в этой же транзакции. Запроса «последнее сообщение диалога» больше нет.
-- Гонка другим путём не вернулась. Свойство события — `JsonResource`, а не модель, поэтому `SerializesModels` не заменяет его идентификатором и воркер модель не перечитывает. Проверено запуском: в сериализованном `BroadcastEvent` нет `ModelIdentifier`.
-- Payload после сериализации и восстановления: `{"receiverMessage":{"id","dialogId","ownerId","text","createdAt":"2026-12-28T10:00:00.000000Z"},"socket":null}` — те же ключи и формат даты, что на master. Имя события и канал не менялись.
+- The event receives the receiver's copy created in this same transaction. The "last message of the dialog" query is gone.
+- The race has not come back by another route. The event property is a `JsonResource`, not a model, so `SerializesModels` does not replace it with an identifier and the worker does not re-read the model. Verified by running: the serialized `BroadcastEvent` has no `ModelIdentifier`.
+- The payload after serialization and restoration: `{"receiverMessage":{"id","dialogId","ownerId","text","createdAt":"2026-12-28T10:00:00.000000Z"},"socket":null}` — the same keys and date format as on master. The event name and channel have not changed.
 
-### Сессии и broadcasting (п. 5, 9, 11)
+### Sessions and broadcasting (items 5, 9, 11)
 
-- Смена пароля в текущей сессии: контроллер меняет тот же объект `User`, что отдаёт `$request->user()`, поэтому middleware после ответа кладёт в сессию новый хеш.
-- Вход: гость проходит middleware без записи хеша, хеш появляется на следующем запросе.
-- Вход под другим пользователем без выхода: после ответа записывается хеш нового пользователя.
-- Выход: сессия уничтожается, хеш не остаётся.
-- «Запомнить меня» при входе не используется, ветка с recaller-cookie не задействована.
-- Группы `api` и `web` используют один guard, значит один ключ `password_hash_web`. `/broadcasting/auth` завершает чужую сессию так же, как API.
-- `route:list`: у `/broadcasting/auth` — `web`, `auth`, `deleted`. Гость получает 401 JSON (`Handler::shouldReturnJson()` всегда `true`, редиректа на несуществующий `login` нет), удалённый профиль — 403 `account_deleted`.
-- `DialogChannel`: параметры приходят строками из имени канала, шаблон `/^[0-9]{1,18}$/D` отсекает буквы, знак, экспоненту, пробел и выход за bigint.
+- Password change in the current session: the controller changes the same `User` object that `$request->user()` returns, so the middleware puts the new hash into the session after the response.
+- Login: a guest passes through the middleware without a hash being written, the hash appears on the next request.
+- Login as another user without logging out: the new user's hash is written after the response.
+- Logout: the session is destroyed, no hash remains.
+- "Remember me" is not used at login, the recaller-cookie branch is not involved.
+- The `api` and `web` groups use one guard, hence one key `password_hash_web`. `/broadcasting/auth` terminates another session the same way the API does.
+- `route:list`: `/broadcasting/auth` has `web`, `auth`, `deleted`. A guest gets 401 JSON (`Handler::shouldReturnJson()` is always `true`, there is no redirect to a nonexistent `login`), a deleted profile gets 403 `account_deleted`.
+- `DialogChannel`: the parameters arrive as strings from the channel name, the pattern `/^[0-9]{1,18}$/D` rejects letters, a sign, an exponent, a space and values beyond bigint.
 
-### Остальное (п. 1, 4, 6, 10)
+### The rest (items 1, 4, 6, 10)
 
-- `TrimStrings`: `new_password` и `new_password_confirmation` не обрезаются. Пароль из одних пробелов по-прежнему отклоняет `required`.
-- `DialogIdRequest`: `required|integer`, 422 на пропуск, `"12abc"`, дробь, массив. Чужой и несуществующий id — 403, как раньше.
+- `TrimStrings`: `new_password` and `new_password_confirmation` are not trimmed. A password consisting only of spaces is still rejected by `required`.
+- `DialogIdRequest`: `required|integer`, 422 for a missing value, `"12abc"`, a fraction, an array. Someone else's and a nonexistent id — 403, as before.
 - `new_password_confirmation` — `required` + `same`.
-- `@depends` в `tests/` не осталось.
+- No `@depends` left in `tests/`.
 
-## Безопасность
+## Security
 
-Операций над чужими `Dialog` и `Message` не открылось. Проверка владельца в `dialogs/delete|restore` не менялась; в `messages/delete` стала строже; `SendService` проверяет владельца до блокировки. Единственное ослабление — замечание 1.
+No operations on someone else's `Dialog` and `Message` have been opened up. The owner check in `dialogs/delete|restore` has not changed; in `messages/delete` it became stricter; `SendService` checks the owner before locking. The only weakening is finding 1.
 
-## Тесты
+## Tests
 
-- Регрессионные тесты проверяют поведение:
-  - `MessageSentTest` вставляет более новое сообщение на `TransactionCommitted`;
-  - `ChangePasswordTest` сбрасывает guard между «браузерами» и проверяет обе группы маршрутов;
-  - `MessageDeleteTest` проверяет и БД, и индекс;
-  - `BroadcastingAuthTest` включает драйвер `reverb` и сверяет подпись.
-- `tearDown()` во всех новых классах удаляет строки через `forceDelete()` с `withTrashed()`. Второе соединение закрывается через `DB::purge()`.
-- Три существующих теста с `flushSession()` не ослаблены: проверки те же. Сброс нужен, потому что тест меняет пользователя в одной сессии, чего в приложении без входа не бывает.
-- Зависимости от порядка нет: прямой, обратный и случайный порядок зелёные.
+- The regression tests check behavior:
+  - `MessageSentTest` inserts a newer message on `TransactionCommitted`;
+  - `ChangePasswordTest` resets the guard between "browsers" and checks both route groups;
+  - `MessageDeleteTest` checks both the DB and the index;
+  - `BroadcastingAuthTest` enables the `reverb` driver and verifies the signature.
+- `tearDown()` in all new classes deletes rows through `forceDelete()` with `withTrashed()`. The second connection is closed through `DB::purge()`.
+- The three existing tests with `flushSession()` are not weakened: the assertions are the same. The reset is needed because the test switches the user within one session, which does not happen in the application without a login.
+- There is no order dependency: forward, reverse and random order are green.
 
-## Контракт
+## Contract
 
-`docs/openapi.json` совпадает с результатом `scramble:export` для кода ветки. В diff только схема `DialogIdRequest`, ответ 422 у `dialogs/delete|restore` и обязательное `new_password_confirmation`.
+`docs/openapi.json` matches the result of `scramble:export` for the branch code. The diff contains only the `DialogIdRequest` schema, the 422 response of `dialogs/delete|restore` and the required `new_password_confirmation`.
 
-Видимое фронтенду:
+Visible to the frontend:
 
-- `dialogs/delete|restore`: 422 вместо 403 на невалидный `id`.
-- `change-password`: без `new_password_confirmation` — 422; пробелы по краям нового пароля сохраняются.
-- `messages/delete`: чужое сообщение в чужом удалённом диалоге — 403 вместо 404.
-- `/broadcasting/auth`: гость — 401 вместо 403; удалённый профиль — 403 `account_deleted`; нечисловой канал — 403 вместо 500.
-- Другие сессии после смены пароля получают 401.
-- Тело `MessageSent` не изменилось.
+- `dialogs/delete|restore`: 422 instead of 403 for an invalid `id`.
+- `change-password`: without `new_password_confirmation` — 422; leading and trailing spaces of the new password are preserved.
+- `messages/delete`: someone else's message in someone else's deleted dialog — 403 instead of 404.
+- `/broadcasting/auth`: guest — 401 instead of 403; deleted profile — 403 `account_deleted`; non-numeric channel — 403 instead of 500.
+- Other sessions get 401 after a password change.
+- The `MessageSent` body has not changed.
 
-## Правила проекта
+## Project rules
 
-`strict_types`, типы, строгие сравнения соблюдены. `try/catch`, своих исключений, `@phpstan-ignore`, enum и `final` в `app/` не добавлено. Новый метод репозитория есть в интерфейсе и реализации. Транзакция остаётся в контроллере, джобы с `afterCommit()`, событие после транзакции. Каркас старого образца не тронут. `.claude/memory/issues.md` и `patterns.md` не обновлял: по условию задачи создаётся только этот файл.
+`strict_types`, types and strict comparisons are observed. No `try/catch`, custom exceptions, `@phpstan-ignore`, enum or `final` were added to `app/`. The new repository method is in both the interface and the implementation. The transaction stays in the controller, jobs use `afterCommit()`, the event comes after the transaction. The old-style skeleton is untouched. I did not update `.claude/memory/issues.md` and `patterns.md`: under the terms of the task only this file is created.
 
-## Что запускалось
+## What was run
 
-| Команда (в `app`, `-w /social/.worktrees/fixes`) | Результат |
+| Command (in `app`, `-w /social/.worktrees/fixes`) | Result |
 |---|---|
-| `vendor/bin/phpunit` | 162 теста, 669 проверок, зелёные |
-| `vendor/bin/phpunit --order-by=reverse` | 162 теста, зелёные |
-| `vendor/bin/phpunit --order-by=random` | 162 теста, зелёные |
-| `vendor/bin/phpstan analyse --memory-limit=1G` | ошибок нет |
-| `vendor/bin/phpcs` | замечаний нет |
-| `vendor/bin/php-cs-fixer check --diff` | 0 файлов к исправлению |
+| `vendor/bin/phpunit` | 162 tests, 669 assertions, green |
+| `vendor/bin/phpunit --order-by=reverse` | 162 tests, green |
+| `vendor/bin/phpunit --order-by=random` | 162 tests, green |
+| `vendor/bin/phpstan analyse --memory-limit=1G` | no errors |
+| `vendor/bin/phpcs` | no findings |
+| `vendor/bin/php-cs-fixer check --diff` | 0 files to fix |
 | `php artisan route:list -v` | `/broadcasting/auth`: `web`, `auth`, `deleted` |
-| `php artisan scramble:export --path=/tmp/…` + `diff` с `docs/openapi.json` | совпадает; временный файл удалён |
-| `php -r`: сериализация `BroadcastEvent` с моделями в памяти, без БД | модель не заменяется идентификатором, payload как на master |
+| `php artisan scramble:export --path=/tmp/…` + `diff` with `docs/openapi.json` | matches; the temporary file was deleted |
+| `php -r`: serialization of `BroadcastEvent` with in-memory models, no DB | the model is not replaced with an identifier, payload as on master |
 
-Только чтением: отсутствие взаимных блокировок с другими путями, сценарии `AuthenticateSession`, гонки в `DeleteService`, падение новых тестов на master.
+By reading only: the absence of deadlocks with other paths, the `AuthenticateSession` scenarios, the races in `DeleteService`, the failure of the new tests on master.
 
 ## Verdict: PASS WITH WARNINGS

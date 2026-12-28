@@ -1,7 +1,7 @@
 ---
 name: "tests"
-description: "Написание тестов для существующего кода"
-triggers: [тесты, покрытие, unit test, coverage, test]
+description: "Writes tests for existing code"
+triggers: [tests, coverage, unit test, test]
 modes: [sequential, team]
 capture: partial
 user_prompts: true
@@ -65,47 +65,47 @@ Gate: confirm
 
 ### [sequential]
 
-Пути `plans/` и `reviews/` — от `.claude/output/`; `skills/`, `memory/`, `database/schema.sql` — от `.claude/`; `database/migrations/` — каталог проекта.
+Paths `plans/` and `reviews/` are relative to `.claude/output/`; `skills/`, `memory/`, `database/schema.sql` to `.claude/`; `database/migrations/` is a project directory.
 
 # Phase 1: ANALYZE
 Agent(.claude/agents/analyst.md, subagent_type: "general-purpose"):
-  Вход: целевые файлы, memory/facts.md
-  Выход: .claude/output/plans/{task-slug}.md
-  Ограничение: read-only
-  Верни: summary (что уже покрыто, список недостающих сценариев, путь к плану)
+  Input: target files, memory/facts.md
+  Output: .claude/output/plans/{task-slug}.md
+  Constraint: read-only
+  Return: summary (what is already covered, list of missing scenarios, path to the plan)
 Gate: review
 
 # Phase 2: GENERATE
 Agent(.claude/agents/php-test-developer.md, subagent_type: "general-purpose"):
-  Вход: .claude/output/plans/{task-slug}.md, skills/testing/SKILL.md
-  Выход: файлы тестов
-  Ограничение: project-write (tests/, database/factories/)
-  Верни: summary (файлы, число тестов)
+  Input: .claude/output/plans/{task-slug}.md, skills/testing/SKILL.md
+  Output: test files
+  Constraint: project-write (tests/, database/factories/)
+  Return: summary (files, number of tests)
 Gate: silent
 
 # Phase 3: VERIFY
 Agent(.claude/agents/php-test-developer.md, subagent_type: "general-purpose"):
-  Вход: файлы тестов из фазы 2
-  Выход: исправленные файлы тестов
-  Ограничение: project-write (tests/, database/factories/)
-  Верни: summary (результат запуска новых файлов и make check)
+  Input: test files from phase 2
+  Output: fixed test files
+  Constraint: project-write (tests/, database/factories/)
+  Return: summary (result of running the new files and make check)
 Gate: silent
 
 # Phase 4: REVIEW
 Agent(.claude/agents/php-reviewer.md, subagent_type: "general-purpose"):
-  Вход: git diff и новые файлы
-  Выход: .claude/output/reviews/{task-slug}-tests.md
-  Ограничение: read-only
-  Верни: summary (verdict, число замечаний, путь к отчёту)
-On BLOCK: php-test-developer исправляет → php-reviewer повторно (максимум 2 раза)
+  Input: git diff and new files
+  Output: .claude/output/reviews/{task-slug}-tests.md
+  Constraint: read-only
+  Return: summary (verdict, number of findings, path to the report)
+On BLOCK: php-test-developer fixes → php-reviewer again (at most 2 times)
 Gate: confirm
 
-### Требования проекта (оба режима)
+### Project requirements (both modes)
 
-- PHP есть только в сервисе `app`: команды — `make …` или `docker-compose exec -T -e XDEBUG_MODE=off app …`, не на хосте.
-- Агентов запускай в основном дереве проекта, без worktree-изоляции: контейнеры видят только его, из `.worktrees/*` нельзя запускать `make` и `docker-compose`.
-- На рабочей БД запрещены `elasticsearch:createIndex`, `migrate:fresh`, `db:seed`.
-- Scope — только этот репозиторий; `../social-frontend` не трогать, граница — `docs/openapi.json`.
-- Нужны запущенные `db` и `elasticsearch`; база `social_test` и индекс `messages_test` готовит `make test-db-install`.
-- Один файл: `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit tests/Feature/Api/DialogTest.php`.
-- Баг в `app/`, найденный тестом, не исправляется здесь: сообщить пользователю и предложить fix-code.
+- PHP exists only in the `app` service: run commands as `make …` or `docker-compose exec -T -e XDEBUG_MODE=off app …`, not on the host.
+- Run agents in the project's main working tree, without worktree isolation: containers see only that tree; `make` and `docker-compose` must not be run from `.worktrees/*`.
+- `elasticsearch:createIndex`, `migrate:fresh`, `db:seed` are prohibited on the working database.
+- Scope is this repository only; do not touch `../social-frontend`, the boundary is `docs/openapi.json`.
+- `db` and `elasticsearch` must be running; `make test-db-install` prepares the `social_test` database and the `messages_test` index.
+- One file: `docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit tests/Feature/Api/DialogTest.php`.
+- A bug in `app/` found by a test is not fixed here: tell the user and suggest fix-code.

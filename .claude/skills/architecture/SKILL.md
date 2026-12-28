@@ -1,38 +1,38 @@
 ---
 name: "architecture"
-description: "Архитектурные паттерны и структура проекта"
+description: "Architectural patterns and project structure"
 user-invocable: false
 ---
 
 # Skill: Architecture — social
 
-## Стек
+## Stack
 
-- Язык: PHP 8.5
-- Фреймворк: Laravel 13 (каркас старого образца)
-- БД: PostgreSQL 19, Eloquent
-- Кэш и сессии: Redis
-- Очереди: RabbitMQ; realtime: Laravel Reverb; поиск: Elasticsearch; логи: ELK
+- Language: PHP 8.5
+- Framework: Laravel 13 (old-style skeleton)
+- Database: PostgreSQL 19, Eloquent
+- Cache and sessions: Redis
+- Queues: RabbitMQ; realtime: Laravel Reverb; search: Elasticsearch; logs: ELK
 
-Только JSON API: `/api/*`, `/broadcasting/auth`, Scramble `/docs/api`. Blade и `routes/web.php` нет; SPA — отдельный репозиторий `../social-frontend`, граница — `docs/openapi.json`.
+JSON API only: `/api/*`, `/broadcasting/auth`, Scramble `/docs/api`. There is no Blade and no `routes/web.php`; the SPA is a separate repository, `../social-frontend`, and the boundary is `docs/openapi.json`.
 
-## Каркас приложения
+## Application skeleton
 
-Образца до Laravel 11: `app/Http/Kernel.php` (middleware и алиасы), `app/Console/Kernel.php`, `app/Exceptions/Handler.php`, провайдеры в `config/app.php`, маршруты и лимиты в `RouteServiceProvider`. `bootstrap/app.php` создаёт `Application` вручную. `bootstrap/providers.php` нет. **Не предлагать `Application::configure()->withMiddleware()/withRouting()/withExceptions()`.**
+Pre-Laravel 11 style: `app/Http/Kernel.php` (middleware and aliases), `app/Console/Kernel.php`, `app/Exceptions/Handler.php`, providers in `config/app.php`, routes and rate limits in `RouteServiceProvider`. `bootstrap/app.php` creates `Application` manually. There is no `bootstrap/providers.php`. **Do not suggest `Application::configure()->withMiddleware()/withRouting()/withExceptions()`.**
 
-## Структура модулей
+## Module structure
 
-Деление по техническим слоям, внутри слоя — по сущности (`User`, `Dialog`, `Message`). Модулей и bounded contexts нет.
+Split by technical layer, and within a layer by entity (`User`, `Dialog`, `Message`). There are no modules or bounded contexts.
 
 ```
 app/
-  Http/Controllers/Api    контроллеры, базовый BaseApiController::currentUser()
-  Http/Requests/{User,Message}  FormRequest с типизированными геттерами
-  Http/Resources          плоский каталог, базовый AbstractResource
-  Http/Middleware         своё по смыслу — только DenyDeleted
+  Http/Controllers/Api    controllers, base BaseApiController::currentUser()
+  Http/Requests/{User,Message}  FormRequests with typed getters
+  Http/Resources          flat directory, base AbstractResource
+  Http/Middleware         the only one with custom logic is DenyDeleted
   Services/{Message,User} SendService, DeleteService, RegisterService
-  Services/Elasticsearch  MessageIndex — единственная обёртка клиента ES
-  Repositories/{User,Dialog,Message}  интерфейс + Eloquent-реализация
+  Services/Elasticsearch  MessageIndex — the only wrapper around the ES client
+  Repositories/{User,Dialog,Message}  interface + Eloquent implementation
   Dto/{User,Dialog}       SaveDto, SettingsSaveDto, AddMessageDialogDto
   Models                  User, Dialog, Message
   Helpers/User            Visibility, Avatar, DateOfBirth
@@ -45,33 +45,33 @@ app/
   Providers
 ```
 
-Нет `Policies`, `Listeners`, `Observers`, `Actions`, `Enums`, `Notifications`, `Contracts`, своих классов исключений.
+There are no `Policies`, `Listeners`, `Observers`, `Actions`, `Enums`, `Notifications`, `Contracts`, or custom exception classes.
 
-## Цепочка зависимостей
+## Dependency chain
 
 ```
 nginx → public/index.php → Http\Kernel
-  → группа api: EncryptCookies, AddQueuedCookies, StartSession, VerifyCsrfToken, throttle:api, bindings
+  → api group: EncryptCookies, AddQueuedCookies, StartSession, VerifyCsrfToken, throttle:api, bindings
   → routes/api.php: auth → deleted (DenyDeleted)
   → FormRequest
-  → Controller            граница транзакции: DB::transaction
-      ├─► Service ─► RepositoryInterface ─► модель / DB::table
-      ├─► RepositoryInterface напрямую (простой CRUD)
-      └─► Model::query() напрямую (чтение, проверка владельца)
-             MessageRepository ─► MessageIndex (поиск, синхронно)
+  → Controller            transaction boundary: DB::transaction
+      ├─► Service ─► RepositoryInterface ─► model / DB::table
+      ├─► RepositoryInterface directly (simple CRUD)
+      └─► Model::query() directly (reads, owner check)
+             MessageRepository ─► MessageIndex (search, synchronous)
                                └► dispatch(Job)->afterCommit() ─► RabbitMQ ─► MessageIndex
-  → event(MessageSent) после транзакции ─► очередь default ─► Reverb
+  → event(MessageSent) after the transaction ─► default queue ─► Reverb
   → Resource → JSON
 ```
 
-### Где живёт логика
-- **Сервисы** — сценарии на несколько сущностей; один публичный метод-глагол, без интерфейса. `SendService::send(int $userId, int $dialogId, string $text): Message` проверяет владельца, при отсутствии создаёт зеркальный диалог, пишет две копии сообщения и обновляет `updated_at` обоих диалогов.
-- **Репозитории** — запросы и запись. `MessageRepository::add()/massDelete()` ставят джобы индексации; `UserRepository` работает и с файлами аватаров.
-- **Контроллеры** тонкие, но держат транзакции, отправку события, проверку владельца в `DialogsController`, применение `Visibility`.
-- **Модели** — связи и мелкое поведение: `Dialog::getChannelName()`, `User::isCurrent()`, `User::fillDefaultAttributes()`, `setEmailAttribute()`.
-- **`Visibility`** — приватность: `new Visibility($user)->getUser()` скрывает поля чужого профиля и **меняет модель на месте** — после вызова её не сохраняют.
+### Where the logic lives
+- **Services** — scenarios spanning several entities; one public method named with a verb, no interface. `SendService::send(int $userId, int $dialogId, string $text): Message` checks the owner, creates the mirror dialog if it is missing, writes two copies of the message and updates `updated_at` of both dialogs.
+- **Repositories** — queries and writes. `MessageRepository::add()/massDelete()` dispatch the indexing jobs; `UserRepository` also handles avatar files.
+- **Controllers** are thin, but they hold the transactions, event dispatching, the owner check in `DialogsController`, and the application of `Visibility`.
+- **Models** — relations and small behavior: `Dialog::getChannelName()`, `User::isCurrent()`, `User::fillDefaultAttributes()`, `setEmailAttribute()`.
+- **`Visibility`** — privacy: `new Visibility($user)->getUser()` hides fields of another user's profile and **mutates the model in place** — do not save it after the call.
 
-### Транзакции
+### Transactions
 
 ```php
 $message = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
@@ -79,102 +79,102 @@ $message = DB::transaction(fn() => $this->sendService->send($user->id, $request-
 event(new MessageSent(Dialog::query()->findOrFail($request->getDialogId())));
 ```
 
-С транзакцией: `MessagesController::{send,delete}`, `ProfileController::{editSave,changePassword,settingsSave}`. Без неё (одиночные записи): `DialogsController::{delete,restore}`, `ProfileController::{delete,restore}`, регистрация.
+With a transaction: `MessagesController::{send,delete}`, `ProfileController::{editSave,changePassword,settingsSave}`. Without one (single writes): `DialogsController::{delete,restore}`, `ProfileController::{delete,restore}`, registration.
 
 ## DI Bindings
 
-Провайдеры — массив `providers` в `config/app.php`.
+Providers are the `providers` array in `config/app.php`.
 
-| Провайдер | Что делает |
+| Provider | What it does |
 |-----------|------------|
-| `RepositoriesServiceProvider` | `bind` трёх интерфейсов репозиториев |
-| `ElasticsearchServiceProvider` | `singleton` клиента ES и `MessageIndex` (имя индекса из конфига) |
-| `AuthServiceProvider` | `Auth::provider('CustomUserProvider', …)`; `$policies` пуст |
-| `RouteServiceProvider` | группа `api`; лимиты `api` 300/мин и `auth` 10/мин |
+| `RepositoriesServiceProvider` | `bind` of the three repository interfaces |
+| `ElasticsearchServiceProvider` | `singleton` of the ES client and `MessageIndex` (index name from config) |
+| `AuthServiceProvider` | `Auth::provider('CustomUserProvider', …)`; `$policies` is empty |
+| `RouteServiceProvider` | the `api` group; rate limits: `api` 300/min and `auth` 10/min |
 | `BroadcastServiceProvider` | `Broadcast::routes()`, `routes/channels.php` |
-| `EventServiceProvider` | только стандартное `Registered` |
-| `AppServiceProvider` | пуст |
+| `EventServiceProvider` | only the standard `Registered` |
+| `AppServiceProvider` | empty |
 
-`CustomUserProvider` — не сервис-провайдер, а `EloquentUserProvider`, находящий и мягко удалённых.
+`CustomUserProvider` is not a service provider but an `EloquentUserProvider` that also finds soft-deleted users.
 
-- Репозитории — только по интерфейсу; сервисы — по конкретному классу.
-- Зависимость через конструктор или аргумент метода (`ProfileController`, `AuthController::register()`, `handle()` джоб и команд).
-- Фасады — для инфраструктуры (`Auth`, `DB`, `Storage`, `Log`, `Cache`, `Hash`); `app()` и `resolve()` в `app/` не вызываются.
-- `env()` — только в `config/`; типизированное чтение `config()->string(...)`.
+- Repositories — only by interface; services — by concrete class.
+- Inject a dependency through the constructor or a method argument (`ProfileController`, `AuthController::register()`, `handle()` of jobs and commands).
+- Facades are for infrastructure (`Auth`, `DB`, `Storage`, `Log`, `Cache`, `Hash`); `app()` and `resolve()` are not called in `app/`.
+- `env()` — only in `config/`; typed reads via `config()->string(...)`.
 
 ## Routes / Endpoints
 
-Доступ: Г — гость, В — `auth` (включая удалённый профиль), А — `auth` + `deleted`.
+Access: G — guest, U — `auth` (including a deleted profile), A — `auth` + `deleted`.
 
-| Метод | Путь | Handler | Middleware |
+| Method | Path | Handler | Middleware |
 |-------|------|---------|-----------|
-| GET | `/api/csrf-cookie` | замыкание | Г |
-| POST | `/api/auth/login` | AuthController@login | Г, `throttle:auth` |
-| POST | `/api/auth/register` | AuthController@register | Г, `throttle:auth` |
-| POST | `/api/auth/logout` | AuthController@logout | В |
-| GET | `/api/me` | AuthController@me | В |
-| POST | `/api/profile/restore` | ProfileController@restore | В |
-| GET | `/api/profiles/{id}` | ProfileController@show | А |
-| POST | `/api/profile/delete` | ProfileController@delete | А |
-| POST | `/api/profile/edit/save` | ProfileController@editSave | А |
-| POST | `/api/profile/settings/save` | ProfileController@settingsSave | А |
-| POST | `/api/profile/settings/change-password` | ProfileController@changePassword | А |
-| GET | `/api/dialogs/chunk` | DialogsController@chunk | А |
-| GET | `/api/dialogs/{id}` | DialogsController@show | А |
-| POST | `/api/dialogs/delete` | DialogsController@delete | А |
-| POST | `/api/dialogs/restore` | DialogsController@restore | А |
-| GET | `/api/messages/search` | MessagesController@search | А |
-| GET | `/api/messages/chunk` | MessagesController@chunk | А |
-| POST | `/api/messages/delete` | MessagesController@delete | А |
-| POST | `/api/messages/send` | MessagesController@send | А |
+| GET | `/api/csrf-cookie` | closure | G |
+| POST | `/api/auth/login` | AuthController@login | G, `throttle:auth` |
+| POST | `/api/auth/register` | AuthController@register | G, `throttle:auth` |
+| POST | `/api/auth/logout` | AuthController@logout | U |
+| GET | `/api/me` | AuthController@me | U |
+| POST | `/api/profile/restore` | ProfileController@restore | U |
+| GET | `/api/profiles/{id}` | ProfileController@show | A |
+| POST | `/api/profile/delete` | ProfileController@delete | A |
+| POST | `/api/profile/edit/save` | ProfileController@editSave | A |
+| POST | `/api/profile/settings/save` | ProfileController@settingsSave | A |
+| POST | `/api/profile/settings/change-password` | ProfileController@changePassword | A |
+| GET | `/api/dialogs/chunk` | DialogsController@chunk | A |
+| GET | `/api/dialogs/{id}` | DialogsController@show | A |
+| POST | `/api/dialogs/delete` | DialogsController@delete | A |
+| POST | `/api/dialogs/restore` | DialogsController@restore | A |
+| GET | `/api/messages/search` | MessagesController@search | A |
+| GET | `/api/messages/chunk` | MessagesController@chunk | A |
+| POST | `/api/messages/delete` | MessagesController@delete | A |
+| POST | `/api/messages/send` | MessagesController@send | A |
 
-Числовой `{id}` — `->where('id', '[0-9]{1,18}')`. Только GET и POST. Маршрут вне `/api` и `/broadcasting` nginx отдаст SPA.
+A numeric `{id}` is `->where('id', '[0-9]{1,18}')`. Only GET and POST. For a route outside `/api` and `/broadcasting`, nginx will serve the SPA.
 
-## Ключевые абстракции
+## Key abstractions
 
-- Зеркальная модель: две записи `Dialog` (связь `partner_dialog_id`) и две записи `Message` (`OUTGOING = true` у отправителя, `INCOMING = false` у получателя); контроль доступа — по `owner_id`.
-- `AbstractResource` — наследник `JsonResource`, добавляет `status: success` (есть не во всех ответах).
+- Mirror model: two `Dialog` records (linked by `partner_dialog_id`) and two `Message` records (`OUTGOING = true` for the sender, `INCOMING = false` for the recipient); access control is by `owner_id`.
+- `AbstractResource` — extends `JsonResource`, adds `status: success` (not present in every response).
 - `MessageIndex` — `recreate()`, `add()`, `delete()`, `refresh()`, `search(): int[]`.
-- Канал `dialog.<меньший id>.<больший id>` считает только `Dialog::getChannelName()`; доступ — `DialogChannel::join()`; событие `message-sent` (его тела в OpenAPI нет).
+- The channel `dialog.<smaller id>.<larger id>` is computed only by `Dialog::getChannelName()`; access — `DialogChannel::join()`; the event is `message-sent` (its body is not in OpenAPI).
 
-## Паттерны: куда класть новый код
+## Patterns: where to put new code
 
-| Нужно | Куда |
+| What you need | Where |
 |-------|------|
-| Эндпоинт | `routes/api.php` (группа по доступу) → `Http/Controllers/Api`, наследник `BaseApiController` |
-| Входные данные | `Http/Requests/<Сущность>/*Request` с типизированными геттерами |
-| Ответ | наследник `AbstractResource`, camelCase; без тела — `EmptyResource` |
-| Сценарий на несколько сущностей | `Services/<Сущность>/<Действие>Service` |
-| Запрос/запись в БД | метод в `<Сущность>RepositoryInterface` и реализации; новый репозиторий — `bind` |
-| Данные между слоями | `Dto/<Сущность>`, `createFromRequest` / `createFromModel` |
-| Фоновая работа | `Jobs`; `onQueue` + `afterCommit`; новую очередь — в `docker-compose.yml` |
-| Realtime | `Events` (`ShouldBroadcast`), `Broadcasting` + `routes/channels.php`; после транзакции |
-| Внешний клиент | `Services/<Система>`, `singleton` в своём провайдере, `config/<система>.php` |
-| Правило про пользователя | `Helpers/User`; без предметной логики — `Utils` |
-| Middleware | `Http/Middleware`, алиас в `Http/Kernel.php` |
+| Endpoint | `routes/api.php` (group by access) → `Http/Controllers/Api`, extending `BaseApiController` |
+| Input data | `Http/Requests/<Entity>/*Request` with typed getters |
+| Response | extends `AbstractResource`, camelCase; no body — `EmptyResource` |
+| Scenario spanning several entities | `Services/<Entity>/<Action>Service` |
+| Database query/write | a method in `<Entity>RepositoryInterface` and its implementation; for a new repository — `bind` |
+| Data between layers | `Dto/<Entity>`, `createFromRequest` / `createFromModel` |
+| Background work | `Jobs`; `onQueue` + `afterCommit`; add a new queue to `docker-compose.yml` |
+| Realtime | `Events` (`ShouldBroadcast`), `Broadcasting` + `routes/channels.php`; after the transaction |
+| External client | `Services/<System>`, `singleton` in its own provider, `config/<system>.php` |
+| Rule about a user | `Helpers/User`; without domain logic — `Utils` |
+| Middleware | `Http/Middleware`, alias in `Http/Kernel.php` |
 
-## Правила зависимостей
+## Dependency rules
 
-1. Репозитории внедряются только через интерфейс.
-2. Клиент Elasticsearch — только внутри `MessageIndex`; поиск возвращает id, данные читаются из PostgreSQL с проверкой `owner_id`.
-3. Любая операция над `Dialog` и `Message` проверяет `owner_id` вручную (`authorize()` везде `true`).
-4. Отправка — через `SendService`, не `MessageRepository::add()` напрямую; удаление — только копия владельца.
-5. Создание и удаление сообщений — через `MessageRepository`, иначе индекс разойдётся с БД.
-6. Чужой профиль — через `Visibility`; удалённого собеседника грузят явно (`withTrashed()` / `withoutGlobalScope(SoftDeletingScope::class)`).
-7. Транзакцию открывает контроллер; джобы — `afterCommit()`, события — после неё.
-8. Репозитории и `Services\Message` не принимают `Request`.
-9. Сервис и репозиторий не зависят от контроллера; репозиторий — от FormRequest и Resource; модель не вызывает сервис, репозиторий или джобу.
+1. Inject repositories only through the interface.
+2. The Elasticsearch client is used only inside `MessageIndex`; search returns ids, and the data is read from PostgreSQL with an `owner_id` check.
+3. Every operation on `Dialog` and `Message` checks `owner_id` manually (`authorize()` is `true` everywhere).
+4. Send through `SendService`, not `MessageRepository::add()` directly; delete only the owner's copy.
+5. Create and delete messages through `MessageRepository`, otherwise the index will diverge from the database.
+6. Another user's profile goes through `Visibility`; load a deleted partner explicitly (`withTrashed()` / `withoutGlobalScope(SoftDeletingScope::class)`).
+7. The controller opens the transaction; jobs use `afterCommit()`, events go after it.
+8. Repositories and `Services\Message` do not accept a `Request`.
+9. A service or repository does not depend on a controller; a repository does not depend on a FormRequest or Resource; a model does not call a service, repository or job.
 
-Где в проекте встречаются два стиля (конструкторы, прямой `Model::query()` или репозиторий, пользователь параметром или через `Auth::user()`, две Carbon), в новом коде следуй соседним файлам модуля.
+Where the project has two styles (constructors, direct `Model::query()` or a repository, the user as a parameter or via `Auth::user()`, the two Carbons), follow the neighboring files of the module in new code.
 
-## Антипаттерны и долги (не копировать)
+## Anti-patterns and debts (do not copy)
 
-- Граница репозиториев нестрогая: `DialogsController`, `MessagesController`, `ProfileController::show`, сервисы местами ходят в модели напрямую.
-- `RegisterService::register(RegisterRequest)` зависит от HTTP-слоя и минует `UserRepository`.
-- `Auth::user()` в `DeleteService`, `MessageRepository`, `User::isCurrent()` — в джобе или команде пользователя не будет.
-- `MessageSent` берёт «последнее сообщение» зеркального диалога: при одновременных отправках два события могут нести одно и то же.
-- `searchInDialog()`: параметр `$sort` в интерфейсе, `$sortCode` в реализации; итог всегда `orderByDesc('created_at')`.
-- `ProfileController::editSave` меняет файл аватара внутри транзакции: откат файлы не вернёт.
-- `/broadcasting/auth` не проходит через `DenyDeleted`, `DialogChannel` удалённый профиль не проверяет.
-- `AbstractResource::errorResponse()` не используется.
-- `docs/react-migration-analysis.md` описывает состояние до миграции.
+- The repository boundary is not strict: `DialogsController`, `MessagesController`, `ProfileController::show` and, in places, services access models directly.
+- `RegisterService::register(RegisterRequest)` depends on the HTTP layer and bypasses `UserRepository`.
+- `Auth::user()` in `DeleteService`, `MessageRepository`, `User::isCurrent()` — there will be no user in a job or command.
+- `MessageSent` takes the "last message" of the mirror dialog: with concurrent sends, two events may carry the same one.
+- `searchInDialog()`: the parameter is `$sort` in the interface, `$sortCode` in the implementation; the result is always `orderByDesc('created_at')`.
+- `ProfileController::editSave` changes the avatar file inside the transaction: a rollback will not restore the files.
+- `/broadcasting/auth` does not go through `DenyDeleted`, and `DialogChannel` does not check for a deleted profile.
+- `AbstractResource::errorResponse()` is unused.
+- `docs/react-migration-analysis.md` describes the state before the migration.

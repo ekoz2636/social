@@ -1,6 +1,6 @@
 ---
 name: "github"
-description: "Операции с GitHub через GitHub MCP (mcp__github__*)"
+description: "GitHub operations via GitHub MCP (mcp__github__*)"
 triggers: [github, PR, pull request, issue, "issue #"]
 modes: [sequential]
 capture: none
@@ -41,22 +41,22 @@ agents:
 # Pipeline: GitHub
 
 ## Phase 1: ANALYZE (lead inline)
-1. Определи тип операции из запроса
-2. Собери параметры (owner, repo, PR/issue number, branch, etc.)
-3. Запиши план в `plans/github-op.md`
+1. Determine the operation type from the request
+2. Collect the parameters (owner, repo, PR/issue number, branch, etc.)
+3. Write the plan to `plans/github-op.md`
 
 ## Phase 2: EXECUTE
 
 Agent(.claude/agents/devops.md, subagent_type: "general-purpose"):
-  Вход: параметры операции + `.claude/skills/github/SKILL.md`
-  Выход: результат вызова GitHub MCP (mcp__github__*), gh CLI не установлен
-  Ограничение: read-only, кроме операции из запроса пользователя: создание PR/issue, комментарий, ревью. Закрытие issue или PR — только по явной просьбе пользователя; merge, push, создание веток и файлов недоступны (их делает пользователь)
-  Верни: summary (операция, статус, URL)
+  Input: operation parameters + `.claude/skills/github/SKILL.md`
+  Output: result of the GitHub MCP call (mcp__github__*), gh CLI is not installed
+  Constraint: read-only, except for the operation the user requested: creating a PR/issue, a comment, a review. Closing an issue or PR — only at the user's explicit request; merge, push, creating branches and files are unavailable (the user does them)
+  Return: summary (operation, status, URL)
 
 ## Phase 3: VERIFY (lead inline)
-- Если фаза 2 что-то изменила на GitHub — повторно проверь статус объекта через `mcp__github__pull_request_read` / `mcp__github__issue_read`
-- Если операция была только на чтение — пропусти проверку
+- If phase 2 changed something on GitHub, check the object's status again via `mcp__github__pull_request_read` / `mcp__github__issue_read`
+- If the operation was read-only, skip the check
 
 ## Phase 4: REPORT (lead inline)
-- Summary с URL
-- Обнови memory если релевантно
+- Summary with the URL
+- Update memory if relevant

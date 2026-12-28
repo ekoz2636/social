@@ -28,7 +28,7 @@ done
 echo ""
 echo "=== Pipeline Skill ==="
 [ -d "$PROJECT_DIR/.claude/skills/pipeline" ] && echo "[OK] skills/pipeline/" || { echo "[ERR] skills/pipeline/ NOT FOUND"; EXIT_CODE=1; }
-[ -d "$PROJECT_DIR/.claude/skills/routing" ] && echo "[ERR] skills/routing/ — устаревшее имя, переименуй в pipeline/"
+[ -d "$PROJECT_DIR/.claude/skills/routing" ] && echo "[ERR] skills/routing/ — deprecated name, rename it to pipeline/"
 head -5 "$PROJECT_DIR/.claude/skills/pipeline/SKILL.md" 2>/dev/null | grep -q "user-invocable: true" && echo "[OK] frontmatter" || { echo "[ERR] Missing user-invocable: true in pipeline/SKILL.md"; EXIT_CODE=1; }
 
 [ -d "$PROJECT_DIR/.claude/skills/p" ] && echo "[OK] skills/p/" || echo "[WARN] skills/p/ not found"

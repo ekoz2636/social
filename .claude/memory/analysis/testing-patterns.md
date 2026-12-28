@@ -1,67 +1,67 @@
-# Тесты: паттерны проекта social
+# Tests: patterns of the social project
 
-Статический анализ, тесты не запускались. Прочитаны все файлы `tests/`, `phpunit.xml`, фабрики, сидеры, CI, `Makefile`, `docker-compose.yml`.
-Версии по `composer.lock`: PHPUnit 13.5.5, Laravel 13.49.0, Mockery 1.6.15. Pest нет.
+Static analysis, the tests were not run. All files in `tests/`, `phpunit.xml`, factories, seeders, CI, `Makefile`, `docker-compose.yml` were read.
+Versions from `composer.lock`: PHPUnit 13.5.5, Laravel 13.49.0, Mockery 1.6.15. There is no Pest.
 
-## 1. Главное
+## 1. Key points
 
-1. **`RefreshDatabase` и `DatabaseTransactions` не используются.** Тест сам создаёт строки и удаляет их через `forceDelete()` в `tearDown()`. Решение записано в `docs/react-migration.md`, раздел 4.6.
-2. **Нужны реальные PostgreSQL и Elasticsearch.** RabbitMQ, Redis, Reverb и Logstash в тестах не нужны: драйверы подменены в `phpunit.xml`.
-3. **Предохранитель в `tests/TestCase.php`**: база не `social_test` или индекс не `messages_test` → `RuntimeException` в `setUp()`. Не обходить и не ослаблять.
-4. **Фабрики случайно ставят `deleted_at`** (User и Dialog 10 %, Message 20 %). В тестах передавать `'deleted_at' => null` явно, иначе тест будет мигать.
-5. Методы называются `testCamelCase`, без `#[Test]`. Моков (Mockery, `createMock`) в тестах нет.
+1. **`RefreshDatabase` and `DatabaseTransactions` are not used.** A test creates its rows itself and deletes them with `forceDelete()` in `tearDown()`. The decision is recorded in `docs/react-migration.md`, section 4.6.
+2. **Real PostgreSQL and Elasticsearch are required.** RabbitMQ, Redis, Reverb and Logstash are not needed in tests: the drivers are overridden in `phpunit.xml`.
+3. **Safeguard in `tests/TestCase.php`**: the database is not `social_test` or the index is not `messages_test` → `RuntimeException` in `setUp()`. Do not bypass or weaken it.
+4. **Factories set `deleted_at` randomly** (User and Dialog 10 %, Message 20 %). In tests pass `'deleted_at' => null` explicitly, otherwise the test will be flaky.
+5. Methods are named `testCamelCase`, without `#[Test]`. There are no mocks (Mockery, `createMock`) in the tests.
 
-## 2. Структура
+## 2. Structure
 
-Testsuites в `phpunit.xml`: `Unit` → `tests/Unit`, `Feature` → `tests/Feature`. 18 тест-классов, 100 методов (Unit 15, Feature 85).
+Testsuites in `phpunit.xml`: `Unit` → `tests/Unit`, `Feature` → `tests/Feature`. 18 test classes, 100 methods (Unit 15, Feature 85).
 
-| Файл | Методов | Что проверяет |
+| File | Methods | What it checks |
 |---|---|---|
-| `tests/Feature/Api/AuthTest.php` | 9 | login, register, logout, `/api/me`, лимит входа, регенерация сессии |
-| `tests/Feature/Api/RegisterTest.php` | 8 | регистрация и тексты ошибок валидации |
-| `tests/Feature/Api/CsrfTest.php` | 7 | CSRF с включённой проверкой, `/api/csrf-cookie` |
-| `tests/Feature/Api/ErrorsTest.php` | 5 | JSON-ошибки 401/403/404/422, `X-RateLimit-*` |
-| `tests/Feature/Api/DialogTest.php` | 6 | `GET /api/dialogs/{id}`, имя канала, событие `MessageSent` |
-| `tests/Feature/Api/ProfileTest.php` | 8 | `GET /api/profiles/{id}`, видимость, delete/restore |
-| `tests/Feature/Api/ProfileValidationTest.php` | 5 | даты, SVG-аватар, email, `visibilityMode` |
-| `tests/Feature/ProfileTest.php` | 15 | `profile/edit/save`, `settings/save`, `change-password`, аватар |
+| `tests/Feature/Api/AuthTest.php` | 9 | login, register, logout, `/api/me`, login limit, session regeneration |
+| `tests/Feature/Api/RegisterTest.php` | 8 | registration and validation error texts |
+| `tests/Feature/Api/CsrfTest.php` | 7 | CSRF with the check enabled, `/api/csrf-cookie` |
+| `tests/Feature/Api/ErrorsTest.php` | 5 | JSON errors 401/403/404/422, `X-RateLimit-*` |
+| `tests/Feature/Api/DialogTest.php` | 6 | `GET /api/dialogs/{id}`, channel name, the `MessageSent` event |
+| `tests/Feature/Api/ProfileTest.php` | 8 | `GET /api/profiles/{id}`, visibility, delete/restore |
+| `tests/Feature/Api/ProfileValidationTest.php` | 5 | dates, SVG avatar, email, `visibilityMode` |
+| `tests/Feature/ProfileTest.php` | 15 | `profile/edit/save`, `settings/save`, `change-password`, avatar |
 | `tests/Feature/DialogsTest.php` | 5 | `dialogs/chunk`, `delete`, `restore` |
 | `tests/Feature/MessagesTest.php` | 12 | `messages/search`, `chunk`, `send`, `delete` |
-| `tests/Feature/MessageIndexTest.php` | 4 | сервис `MessageIndex` на реальном Elasticsearch |
-| `tests/Feature/E2eResetTest.php` | 1 (5 наборов) | отказ `e2e:reset` вне e2e-окружения |
-| `tests/Unit/TimestampsTraitTest.php` | 1 | `fromDateTime()` через модель `Dialog` |
-| `tests/Unit/Factories/UserFactoryTest.php` | 1 | фабрика не скачивает аватар |
+| `tests/Feature/MessageIndexTest.php` | 4 | the `MessageIndex` service on real Elasticsearch |
+| `tests/Feature/E2eResetTest.php` | 1 (5 data sets) | refusal of `e2e:reset` outside the e2e environment |
+| `tests/Unit/TimestampsTraitTest.php` | 1 | `fromDateTime()` through the `Dialog` model |
+| `tests/Unit/Factories/UserFactoryTest.php` | 1 | the factory does not download an avatar |
 | `tests/Unit/User/DateOfBirthTest.php` | 4 | `App\Helpers\User\DateOfBirth` |
 | `tests/Unit/User/VisibilityTest.php` | 5 | `App\Helpers\User\Visibility` |
 | `tests/Unit/Utils/EmailTest.php` | 2 | `Email::obfuscateEmail` |
-| `tests/Unit/Utils/Logstash/LoggerTest.php` | 2 | отправка в сокет и запасной файл |
+| `tests/Unit/Utils/Logstash/LoggerTest.php` | 2 | sending to a socket and the fallback file |
 
-- Новые эндпоинты покрываются в `tests/Feature/Api/` (правило из `docs/react-migration.md`, 4.6). Файлы прямо в `tests/Feature/` — более старый слой.
-- Есть два класса `ProfileTest` в разных namespace: `Tests\Feature` и `Tests\Feature\Api`. Фильтр `--filter ProfileTest` захватит оба.
-- Unit-тесты тоже наследуют `Tests\TestCase`, то есть поднимают Laravel и проходят предохранитель. `PHPUnit\Framework\TestCase` напрямую не используется. К базе Unit-тесты не обращаются: `User::factory()->make()` или `new Dialog()`.
+- New endpoints are covered in `tests/Feature/Api/` (rule from `docs/react-migration.md`, 4.6). Files directly in `tests/Feature/` are an older layer.
+- There are two `ProfileTest` classes in different namespaces: `Tests\Feature` and `Tests\Feature\Api`. The filter `--filter ProfileTest` will catch both.
+- Unit tests also extend `Tests\TestCase`, that is, they boot Laravel and pass through the safeguard. `PHPUnit\Framework\TestCase` is not used directly. Unit tests do not access the database: `User::factory()->make()` or `new Dialog()`.
 
-## 3. Окружение из phpunit.xml
+## 3. Environment from phpunit.xml
 
-Значения заданы через `<server>`, **не** `<env>`: контейнер передаёт `.env` в `$_SERVER`, Laravel читает его первым. Новые переменные добавлять тоже через `<server>`.
+Values are set through `<server>`, **not** `<env>`: the container passes `.env` into `$_SERVER`, and Laravel reads it first. Add new variables through `<server>` too.
 
-| Переменная | Значение | Следствие |
+| Variable | Value | Consequence |
 |---|---|---|
-| `APP_ENV` | `testing` | CSRF-проверка фреймворка пропускается |
-| `BCRYPT_ROUNDS` | `4` | быстрые хэши |
-| `BROADCAST_CONNECTION` | `null` | Reverb не нужен |
-| `CACHE_DRIVER` | `array` | Redis не нужен, счётчики лимитов живут в памяти |
-| `SESSION_DRIVER` | `array` | то же |
-| `DB_DATABASE` | `social_test` | отдельная база PostgreSQL |
-| `ELASTICSEARCH_MESSAGES_INDEX` | `messages_test` | отдельный индекс |
-| `LOG_CHANNEL` | `null` | Logstash не нужен |
+| `APP_ENV` | `testing` | the framework's CSRF check is skipped |
+| `BCRYPT_ROUNDS` | `4` | fast hashes |
+| `BROADCAST_CONNECTION` | `null` | Reverb is not needed |
+| `CACHE_DRIVER` | `array` | Redis is not needed, limit counters live in memory |
+| `SESSION_DRIVER` | `array` | same |
+| `DB_DATABASE` | `social_test` | a separate PostgreSQL database |
+| `ELASTICSEARCH_MESSAGES_INDEX` | `messages_test` | a separate index |
+| `LOG_CHANNEL` | `null` | Logstash is not needed |
 | `MAIL_DRIVER` | `array` | |
-| `QUEUE_CONNECTION` | `sync` | jobs выполняются сразу, RabbitMQ не нужен |
+| `QUEUE_CONNECTION` | `sync` | jobs run immediately, RabbitMQ is not needed |
 
-Хост, логин и пароль базы и адрес Elasticsearch берутся из `.env` или окружения контейнера. SQLite не используется.
+The database host, login and password and the Elasticsearch address come from `.env` or the container environment. SQLite is not used.
 
-## 4. Базовый класс
+## 4. Base class
 
-`tests/TestCase.php` (abstract) + трейт `tests/CreatesApplication.php`. В `setUp()`:
+`tests/TestCase.php` (abstract) + the trait `tests/CreatesApplication.php`. In `setUp()`:
 
 ```php
 parent::setUp();
@@ -69,75 +69,75 @@ $this->ensureWorkingDataIsNotUsed();
 Storage::fake(config()->string('filesystems.default'));
 ```
 
-Диск по умолчанию всегда подставной, повторять `Storage::fake` в тесте не нужно. Других общих хелперов и трейтов нет: повторы вынесены в приватные методы конкретного класса (`registerData()` в `AuthTest`, `assertOtherProfile()` в `Api\ProfileTest`, `message()` и `refresh()` в `MessageIndexTest`).
+The default disk is always a fake, there is no need to repeat `Storage::fake` in a test. There are no other shared helpers or traits: repetitions are extracted into private methods of the specific class (`registerData()` in `AuthTest`, `assertOtherProfile()` in `Api\ProfileTest`, `message()` and `refresh()` in `MessageIndexTest`).
 
-### Аутентификация
+### Authentication
 
-- `$this->actingAs($this->user)`, guard не указывается, токенов нет (сессии). Обычно в `setUp()`.
-- Смена пользователя: повторный `$this->actingAs($this->partner)`.
-- Гость после `actingAs` в `setUp()`: `$this->app->make('auth')->forgetGuards();`.
-- В `MessagesTest` и `DialogsTest` старый приём `$this->userActing = $this->actingAs(...)`. Это тот же объект `$this`, поэтому после `actingAs($this->partner)` запросы через `$this->userActing` тоже идут от партнёра. В новых тестах не использовать.
-- Пользователь передаётся тем же объектом, поэтому `ProfileTest` проверяет `$this->user->first_name` без `refresh()`. Чтобы доказать запись в базу, нужен `$this->user->refresh()` (так в `ProfileValidationTest`).
+- `$this->actingAs($this->user)`, the guard is not specified, there are no tokens (sessions). Usually in `setUp()`.
+- Switching the user: call `$this->actingAs($this->partner)` again.
+- A guest after `actingAs` in `setUp()`: `$this->app->make('auth')->forgetGuards();`.
+- `MessagesTest` and `DialogsTest` use the old technique `$this->userActing = $this->actingAs(...)`. It is the same `$this` object, so after `actingAs($this->partner)` requests through `$this->userActing` also go as the partner. Do not use it in new tests.
+- The user is passed as the same object, so `ProfileTest` checks `$this->user->first_name` without `refresh()`. To prove a write to the database, `$this->user->refresh()` is needed (as in `ProfileValidationTest`).
 
 ### CSRF
 
-`CsrfTest` включает проверку, подменяя `VerifyCsrfToken` анонимным наследником с `runningUnitTests(): false` через `$this->app->instance(...)`. В остальных тестах токен не нужен.
+`CsrfTest` enables the check by replacing `VerifyCsrfToken` with an anonymous subclass with `runningUnitTests(): false` through `$this->app->instance(...)`. The other tests do not need a token.
 
-## 5. Данные
+## 5. Data
 
-Фабрики (`database/factories`):
+Factories (`database/factories`):
 
-| Фабрика | Особенности |
+| Factory | Specifics |
 |---|---|
-| `UserFactory` | пароль `000000`, аватар по умолчанию, `visibility_mode` случайный 0–2, `deleted_at` в 10 % случаев. Состояние `withAvatar()` скачивает картинку из сети, в тестах не применять |
-| `DialogFactory` | `definition()` требует минимум двух пользователей в базе, даже если `owner_id`/`partner_id` переданы, иначе `Exception`. `partner_dialog_id` = null |
-| `MessageFactory` | `definition()` требует хотя бы одного пользователя (`firstOrFail`). `dialog_id` не задаёт: передавать обязательно. `deleted_at` в 20 % случаев |
+| `UserFactory` | password `000000`, default avatar, `visibility_mode` random 0–2, `deleted_at` in 10 % of cases. The `withAvatar()` state downloads a picture from the network, do not use it in tests |
+| `DialogFactory` | `definition()` requires at least two users in the database, even if `owner_id`/`partner_id` are passed, otherwise `Exception`. `partner_dialog_id` = null |
+| `MessageFactory` | `definition()` requires at least one user (`firstOrFail`). It does not set `dialog_id`: it must be passed. `deleted_at` in 20 % of cases |
 
-- Порядок создания: пользователи → диалоги → сообщения. Удаление обратное.
-- Диалог хранится двумя строками, по одной на участника. Полная пара: создать обе, затем проставить `partner_dialog_id` крест-накрест и `save()` (см. `setUp()` в `MessagesTest`).
-- Если тест зависит от видимости, задавать `visibility_mode` явно константой `Visibility::VISIBILITY_VISIBLE|PRIVATE|INVISIBLE`.
-- Фиксированные email берутся уникальными, вида `test_api_338823@example.com`, `test_unique_338824@example.com`. База между прогонами не очищается, поэтому остаток упавшего теста может сломать следующий прогон.
-- Сидеры в PHPUnit не используются. Каталога с файлами-фикстурами нет.
+- Creation order: users → dialogs → messages. Deletion is the reverse.
+- A dialog is stored as two rows, one per participant. A full pair: create both, then set `partner_dialog_id` crosswise and `save()` (see `setUp()` in `MessagesTest`).
+- If a test depends on visibility, set `visibility_mode` explicitly with the constant `Visibility::VISIBILITY_VISIBLE|PRIVATE|INVISIBLE`.
+- Fixed emails are chosen to be unique, like `test_api_338823@example.com`, `test_unique_338824@example.com`. The database is not cleaned between runs, so leftovers of a failed test can break the next run.
+- Seeders are not used in PHPUnit. There is no directory with fixture files.
 
-Уборка:
-- `tearDown()`: сначала свои `forceDelete()`, затем `parent::tearDown()` последним.
-- Массово: `Message::withTrashed()->whereIn('owner_id', $userIds)->forceDelete();` (`Api\DialogTest`) — предпочтительно, захватывает и строки, созданные самим API.
-- Данные, созданные внутри метода: `try { ... } finally { ... }` (два теста в `MessagesTest`). Часть старых тестов удаляет в конце метода без `finally`: при падении строки остаются.
+Cleanup:
+- `tearDown()`: first your own `forceDelete()`, then `parent::tearDown()` last.
+- In bulk: `Message::withTrashed()->whereIn('owner_id', $userIds)->forceDelete();` (`Api\DialogTest`) — preferred, it also catches rows created by the API itself.
+- Data created inside a method: `try { ... } finally { ... }` (two tests in `MessagesTest`). Some old tests delete at the end of the method without `finally`: on failure the rows remain.
 
-## 6. Внешние сервисы
+## 6. External services
 
-| Сервис | Как в тестах |
+| Service | How it works in tests |
 |---|---|
-| PostgreSQL | реальный, база `social_test` |
-| Elasticsearch | реальный, индекс `messages_test`; `MessageIndexTest` создаёт свой индекс `message_index_test` и удаляет его в `tearDown()` |
-| RabbitMQ | очередь `sync`: `MessageAddToIndex` и `MessagesDeleteFromIndex` выполняются сразу и пишут в Elasticsearch |
-| Redis | драйверы `array` |
-| Reverb | broadcast `null`; событие проверяется через `Event::fake([MessageSent::class])` + `Event::assertDispatched` |
-| Logstash | канал `null`; `LoggerTest` поднимает локальный `stream_socket_server` на случайном порту |
-| Файлы | `Storage::fake` в `TestCase`, `UploadedFile::fake()->image(...)` |
+| PostgreSQL | real, database `social_test` |
+| Elasticsearch | real, index `messages_test`; `MessageIndexTest` creates its own index `message_index_test` and deletes it in `tearDown()` |
+| RabbitMQ | the `sync` queue: `MessageAddToIndex` and `MessagesDeleteFromIndex` run immediately and write to Elasticsearch |
+| Redis | `array` drivers |
+| Reverb | broadcast `null`; the event is checked through `Event::fake([MessageSent::class])` + `Event::assertDispatched` |
+| Logstash | channel `null`; `LoggerTest` starts a local `stream_socket_server` on a random port |
+| Files | `Storage::fake` in `TestCase`, `UploadedFile::fake()->image(...)` |
 
-Используемые fakes: `Event::fake`, `Storage::fake`, `UploadedFile::fake`. `Queue::fake`, `Bus::fake`, `Http::fake`, `Mail::fake` не встречаются.
+Fakes in use: `Event::fake`, `Storage::fake`, `UploadedFile::fake`. `Queue::fake`, `Bus::fake`, `Http::fake`, `Mail::fake` do not occur.
 
-Нюансы:
-- `POST /api/messages/send` и успешный `messages/delete` требуют живого Elasticsearch, потому что jobs идут через `sync`.
-- Документ виден поиску не сразу. `MessageIndexTest` вызывает `indices()->refresh()`; `MessagesTest::testSearch` делает `sleep(1)`. В новых тестах вызывать `$this->app->make(MessageIndex::class)->refresh()`.
-- `Event::fake` всегда с перечислением событий, а не для всех сразу.
-- `UploadedFile::fake()` определяет тип по имени, а не по содержимому. Для проверки содержимого нужен настоящий временный файл (`ProfileValidationTest::testSvgAvatarIsRejected`).
-- `MessagesTest::setUp()` глотает `NoNodeAvailableException`: без Elasticsearch тесты чтения из базы могут пройти, поисковые упадут.
+Nuances:
+- `POST /api/messages/send` and a successful `messages/delete` require a live Elasticsearch, because jobs go through `sync`.
+- A document is not visible to search right away. `MessageIndexTest` calls `indices()->refresh()`; `MessagesTest::testSearch` does `sleep(1)`. In new tests call `$this->app->make(MessageIndex::class)->refresh()`.
+- `Event::fake` always lists the events, rather than faking all of them at once.
+- `UploadedFile::fake()` determines the type by name, not by content. To check the content, a real temporary file is needed (`ProfileValidationTest::testSvgAvatarIsRejected`).
+- `MessagesTest::setUp()` swallows `NoNodeAvailableException`: without Elasticsearch, tests that read from the database may pass, the search ones will fail.
 
-## 7. Стиль
+## 7. Style
 
-- `declare(strict_types=1);`, namespace `Tests\...` по пути, класс `XxxTest extends TestCase` без `final`.
-- Имена: `testLoginOfDeletedUser`, `testForeignDialog`, `testNotFound`. Возврат `: void`.
-- `public function setUp(): void` и `tearDown()` в тестах public (в базовом классе `setUp` protected).
-- Свойства `private User $user;`, константы типизированы: `private const string EMAIL = '...'`.
-- Комментарии на английском, только про причину: `// the framework skips the check in tests`.
-- Arrange/act/assert не размечаются комментариями. Общее в `setUp()`, в методе короткая цепочка.
-- Data providers: атрибут `#[DataProvider('wrongDates')]`, метод `public static`, именованные наборы, phpdoc `@return array<string, array{...}>`. Для 2–4 простых случаев применяется `foreach` внутри теста.
-- **`@depends` в docblock встречается 13 раз и, судя по всему, не действует**: метаданные в комментариях удалены в PHPUnit 12 (общее знание, по `vendor/` не проверено). Новые зависимости не добавлять; если нужны — `#[Depends]`.
-- `assertSame` в новых тестах, `assertEquals` в старых. Предпочитать `assertSame`.
+- `declare(strict_types=1);`, namespace `Tests\...` by path, class `XxxTest extends TestCase` without `final`.
+- Names: `testLoginOfDeletedUser`, `testForeignDialog`, `testNotFound`. Return `: void`.
+- `public function setUp(): void` and `tearDown()` are public in tests (in the base class `setUp` is protected).
+- Properties `private User $user;`, constants are typed: `private const string EMAIL = '...'`.
+- Comments are in English, only about the reason: `// the framework skips the check in tests`.
+- Arrange/act/assert are not marked with comments. Shared parts go in `setUp()`, the method holds a short chain.
+- Data providers: the attribute `#[DataProvider('wrongDates')]`, a `public static` method, named data sets, phpdoc `@return array<string, array{...}>`. For 2–4 simple cases a `foreach` inside the test is used.
+- **`@depends` in a docblock occurs 13 times and apparently has no effect**: metadata in comments was removed in PHPUnit 12 (general knowledge, not checked against `vendor/`). Do not add new dependencies; if they are needed — `#[Depends]`.
+- `assertSame` in new tests, `assertEquals` in old ones. Prefer `assertSame`.
 
-Эталон (`Api\DialogTest`):
+Reference example (`Api\DialogTest`):
 
 ```php
 $this->get("/api/dialogs/{$this->dialog->id}")
@@ -146,65 +146,65 @@ $this->get("/api/dialogs/{$this->dialog->id}")
     ->assertJsonPath('data.partner.avatar', '/images/hidden.gif');
 ```
 
-Типовые проверки:
+Typical checks:
 
-| Случай | Assert |
+| Case | Assert |
 |---|---|
-| успех | `assertOk`, `assertCreated`, `assertNoContent` |
-| тело | `assertJsonPath` (основной), `assertJsonStructure`, `assertJsonMissingPath`, `$response->json('data.*.id')` + `assertSame` |
-| валидация | `assertUnprocessable()->assertJsonValidationErrors(['field' => 'Текст'])`; полный набор: `assertJsonPath('errors', [...])` |
-| гость | `assertUnauthorized()` |
-| чужой ресурс | `assertForbidden()` для `dialogs/{id}`, `messages/send`, `messages/delete`; `assertNotFound()` для `messages/chunk` |
-| удалённый профиль | `assertForbidden()->assertJsonPath('code', 'account_deleted')` |
-| лимит | `assertTooManyRequests()->assertHeader('Retry-After')` |
+| success | `assertOk`, `assertCreated`, `assertNoContent` |
+| body | `assertJsonPath` (the main one), `assertJsonStructure`, `assertJsonMissingPath`, `$response->json('data.*.id')` + `assertSame` |
+| validation | `assertUnprocessable()->assertJsonValidationErrors(['field' => 'Text'])`; the full set: `assertJsonPath('errors', [...])` |
+| guest | `assertUnauthorized()` |
+| someone else's resource | `assertForbidden()` for `dialogs/{id}`, `messages/send`, `messages/delete`; `assertNotFound()` for `messages/chunk` |
+| deleted profile | `assertForbidden()->assertJsonPath('code', 'account_deleted')` |
+| limit | `assertTooManyRequests()->assertHeader('Retry-After')` |
 | CSRF | `assertStatus(419)` |
-| база | `assertSoftDeleted`, `assertNotSoftDeleted`, `assertModelExists`, `refresh()` + `assertSame` |
-| сессия | `assertAuthenticatedAs`, `assertGuest`, `assertSessionMissing` |
+| database | `assertSoftDeleted`, `assertNotSoftDeleted`, `assertModelExists`, `refresh()` + `assertSame` |
+| session | `assertAuthenticatedAs`, `assertGuest`, `assertSessionMissing` |
 
-Запросы идут через `get()`/`post()` **без** заголовка `Accept`: API обязан отдавать JSON-ошибки и так (`App\Exceptions\Handler::shouldReturnJson`). `postJson` используется один раз, когда важны нестроковые типы.
+Requests go through `get()`/`post()` **without** the `Accept` header: the API must return JSON errors anyway (`App\Exceptions\Handler::shouldReturnJson`). `postJson` is used once, when non-string types matter.
 
-На тесты распространяются PHP-CS-Fixer, PHPStan level 9 (Larastan, phpstan-mockery) и phpcs (цикломатическая сложность 10, вложенность 5).
+Tests are subject to PHP-CS-Fixer, PHPStan level 9 (Larastan, phpstan-mockery) and phpcs (cyclomatic complexity 10, nesting 5).
 
-## 8. Покрытие
+## 8. Coverage
 
-По именам, маршрутам и чтению тестов; процентов нет. В `phpunit.xml` есть `<source>` с `./app`, но отчёт coverage не настроен; в CI `coverage: none`, `make test` ставит `XDEBUG_MODE=off`.
+Based on names, routes and reading the tests; there are no percentages. `phpunit.xml` has `<source>` with `./app`, but a coverage report is not configured; CI has `coverage: none`, `make test` sets `XDEBUG_MODE=off`.
 
-Все маршруты `routes/api.php` вызываются хотя бы одним тестом.
+Every route in `routes/api.php` is called by at least one test.
 
-| Область | Состояние |
+| Area | State |
 |---|---|
-| Контроллеры, FormRequest, Resources, Repositories, Services | через HTTP-тесты, отдельных unit-тестов нет |
-| `Helpers/User/Visibility`, `DateOfBirth`, `Utils/Email`, `Utils/Logstash/Logger` | unit-тесты |
-| `Services/Elasticsearch/MessageIndex` | отдельный интеграционный тест |
-| `Rules/*CurrentPassword` | через `ProfileTest::testChangePasswordValidationError` |
+| Controllers, FormRequest, Resources, Repositories, Services | through HTTP tests, there are no separate unit tests |
+| `Helpers/User/Visibility`, `DateOfBirth`, `Utils/Email`, `Utils/Logstash/Logger` | unit tests |
+| `Services/Elasticsearch/MessageIndex` | a separate integration test |
+| `Rules/*CurrentPassword` | through `ProfileTest::testChangePasswordValidationError` |
 | `Http/Middleware/DenyDeleted`, `VerifyCsrfToken` | `ErrorsTest`, `Api\ProfileTest`, `CsrfTest` |
-| `Jobs/*` | косвенно через `sync`; `failed()`, повторы и уникальность не проверены |
-| `Console/.../CreateIndex` | через `MessagesTest::testSearchPageIsFullAfterIndexIsCreatedWithDeletedMessages` |
-| `Console/.../E2e/Reset` | только отказ, успешный путь не проверен |
+| `Jobs/*` | indirectly through `sync`; `failed()`, retries and uniqueness are not checked |
+| `Console/.../CreateIndex` | through `MessagesTest::testSearchPageIsFullAfterIndexIsCreatedWithDeletedMessages` |
+| `Console/.../E2e/Reset` | only the refusal, the success path is not checked |
 
-Пробелы:
-- **`app/Broadcasting/DialogChannel.php`**: авторизация приватного канала (`/broadcasting/auth`) не проверяется ни одним PHP-тестом. Самый заметный пробел, это контроль доступа.
-- `dialogs/delete` и `dialogs/restore` с чужим id: контроллер отвечает 403 (`DialogsController`), теста нет.
-- `messages/send`: какие поля не прошли валидацию (`dialogId`, `text`), не проверяется; `CsrfTest` видит только статус 422 на пустом теле.
-- `Randomize`, `PicsumImage`, `E2eSeeder`: тестов нет.
-- Поведение при недоступном Elasticsearch: теста нет.
+Gaps:
+- **`app/Broadcasting/DialogChannel.php`**: authorization of the private channel (`/broadcasting/auth`) is not checked by any PHP test. The most notable gap, since it is access control.
+- `dialogs/delete` and `dialogs/restore` with someone else's id: the controller responds with 403 (`DialogsController`), there is no test.
+- `messages/send`: which fields failed validation (`dialogId`, `text`) is not checked; `CsrfTest` sees only the 422 status on an empty body.
+- `Randomize`, `PicsumImage`, `E2eSeeder`: there are no tests.
+- Behaviour when Elasticsearch is unavailable: there is no test.
 
-Слабые места существующих тестов:
-- `DateOfBirthTest::testGetDateFail`: второй вызов `getDate(29, 2, 2021)` не выполняется, исключение бросает первый.
-- `ProfileTest::testChangePassword`, `testEditSaveAvatar`, `testSettingsSave` не проверяют статус ответа.
-- `RegisterTest` дублирует часть `AuthTest`.
+Weak spots of the existing tests:
+- `DateOfBirthTest::testGetDateFail`: the second call `getDate(29, 2, 2021)` is not executed, the first one throws the exception.
+- `ProfileTest::testChangePassword`, `testEditSaveAvatar`, `testSettingsSave` do not check the response status.
+- `RegisterTest` duplicates part of `AuthTest`.
 
-## 9. Запуск
+## 9. Running
 
-PHP есть только в контейнере `app`; нужны запущенные `db` и `elasticsearch`.
+PHP exists only in the `app` container; `db` and `elasticsearch` must be running.
 
 ```bash
-make test-db-install   # один раз и после новых миграций: база social_test, migrate, elasticsearch:createIndex
-make test              # весь набор
+make test-db-install   # once and after new migrations: database social_test, migrate, elasticsearch:createIndex
+make test              # the whole suite
 make check             # lint (cs-check, phpcs, phpstan) + test + openapi-check
 ```
 
-Отдельной make-цели для фильтра нет. Команды выведены из рецепта `make test`:
+There is no separate make target for a filter. The commands are derived from the `make test` recipe:
 
 ```bash
 docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit tests/Feature/Api/DialogTest.php
@@ -212,52 +212,52 @@ docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit --filter testFo
 docker-compose exec -T -e XDEBUG_MODE=off app vendor/bin/phpunit --testsuite Unit
 ```
 
-Миграции сам тест не запускает. Ошибка «нет колонки/таблицы» после новой миграции → `make test-db-install`.
+A test does not run migrations itself. A "no such column/table" error after a new migration → `make test-db-install`.
 
 ### CI
 
-`.github/workflows/ci.yml`, push в любую ветку и `workflow_dispatch`; триггера `pull_request` нет. Job `tests` (15 минут, без docker-compose):
-1. services: `postgres:19` (база `social_test`) и `elasticsearch:9.6.0`; RabbitMQ и Redis не поднимаются;
+`.github/workflows/ci.yml`, push to any branch and `workflow_dispatch`; there is no `pull_request` trigger. Job `tests` (15 minutes, without docker-compose):
+1. services: `postgres:19` (database `social_test`) and `elasticsearch:9.6.0`; RabbitMQ and Redis are not started;
 2. `.github/actions/setup`: PHP 8.5, `composer install`;
 3. `cp .env.example .env && php artisan key:generate --force`;
 4. `php artisan migrate --force`, `php artisan elasticsearch:createIndex`;
 5. `vendor/bin/phpunit`;
-6. сверка `docs/openapi.json` со `scramble:export` (в этом job, так как нужна мигрированная база).
+6. comparison of `docs/openapi.json` with `scramble:export` (in this job, because a migrated database is needed).
 
-Job `lint` отдельный: `composer validate`, php-cs-fixer, phpcs, phpstan. Playwright в этом CI не запускается.
+Job `lint` is separate: `composer validate`, php-cs-fixer, phpcs, phpstan. Playwright is not run in this CI.
 
 ## 10. e2e
 
-Сценарии Playwright живут в `../social-frontend`, здесь только стенд.
+The Playwright scenarios live in `../social-frontend`, only the test stand is here.
 
-| Команда | Действие |
+| Command | Action |
 |---|---|
-| `make e2e-up` | создаёт базу `social_e2e`, поднимает `app-e2e` (профиль `e2e` того же `docker-compose.yml`, `--no-build`), затем `e2e-reset` |
-| `make e2e-reset` | `php artisan e2e:reset` в `app-e2e` |
-| `make e2e-down` | удаляет контейнер `app-e2e`; база остаётся |
+| `make e2e-up` | creates the `social_e2e` database, starts `app-e2e` (profile `e2e` of the same `docker-compose.yml`, `--no-build`), then `e2e-reset` |
+| `make e2e-reset` | `php artisan e2e:reset` in `app-e2e` |
+| `make e2e-down` | removes the `app-e2e` container; the database remains |
 
-- Окружение `app-e2e`: `APP_ENV=e2e`, база `social_e2e`, индекс `messages_e2e`, Redis 10/11/12, очередь `sync`, адрес `https://e2e.social.local`.
-- `App\Console\Commands\E2e\Reset`: проверяет `REQUIRED_CONFIG`, удаляет загруженные аватары, чистит кэш, `migrate:fresh`, сдвигает id к 1 000 000, запускает `E2eSeeder`, пересоздаёт индекс.
-- `database/seeders/E2eSeeder.php` детерминированный: пользователи `{name}@e2e.test`, пароль в `E2eSeeder::PASSWORD`. Имена и тексты повторены в `social-frontend/e2e/fixtures.ts`: менять только вместе.
-- При изменении `REQUIRED_CONFIG` обновлять `E2eResetTest` (`ALLOWED`, `wrongConfigs`). Команда разрушительная, вне `app-e2e` не запускать.
+- The `app-e2e` environment: `APP_ENV=e2e`, database `social_e2e`, index `messages_e2e`, Redis 10/11/12, queue `sync`, address `https://e2e.social.local`.
+- `App\Console\Commands\E2e\Reset`: checks `REQUIRED_CONFIG`, deletes uploaded avatars, clears the cache, `migrate:fresh`, shifts ids to 1 000 000, runs `E2eSeeder`, recreates the index.
+- `database/seeders/E2eSeeder.php` is deterministic: users `{name}@e2e.test`, the password is in `E2eSeeder::PASSWORD`. Names and texts are repeated in `social-frontend/e2e/fixtures.ts`: change them only together.
+- When `REQUIRED_CONFIG` changes, update `E2eResetTest` (`ALLOWED`, `wrongConfigs`). The command is destructive, do not run it outside `app-e2e`.
 
-## 11. Чек-лист: новый тест
+## 11. Checklist: a new test
 
-1. Место: эндпоинт → `tests/Feature/Api/XxxTest.php`; чистая логика → `tests/Unit/...` по структуре `app/`; Elasticsearch → `tests/Feature`.
-2. `declare(strict_types=1);`, `extends Tests\TestCase`, методы `testXxx(): void`.
-3. `setUp()`: сначала `parent::setUp()`, затем пользователи с `'deleted_at' => null`, диалоги, сообщения, `actingAs`.
-4. Явно задать все поля, от которых зависит результат: `deleted_at`, `visibility_mode`, `created_at`/`updated_at` при проверке порядка.
-5. `tearDown()`: `forceDelete()` всего созданного, включая созданное самим API; `parent::tearDown()` последним. Не добавлять `RefreshDatabase`.
-6. Данные внутри метода удалять в `finally`.
-7. Для эндпоинта проверить: успех, 401 гостя, 403/404 чужого ресурса, 404, 422, удалённый профиль.
-8. Проверять и ответ, и состояние базы (`refresh()`, `assertSoftDeleted`).
-9. События: `Event::fake([Конкретное::class])`. Поиск: `MessageIndex::refresh()`, не `sleep`.
-10. Не обращаться к сети (`withAvatar()`), рабочей базе и индексу `messages`.
-11. Новая миграция → `make test-db-install`. Изменился API → `make openapi`.
-12. Запустить файл, затем `make check`.
+1. Location: endpoint → `tests/Feature/Api/XxxTest.php`; pure logic → `tests/Unit/...` following the structure of `app/`; Elasticsearch → `tests/Feature`.
+2. `declare(strict_types=1);`, `extends Tests\TestCase`, methods `testXxx(): void`.
+3. `setUp()`: first `parent::setUp()`, then users with `'deleted_at' => null`, dialogs, messages, `actingAs`.
+4. Explicitly set all fields the result depends on: `deleted_at`, `visibility_mode`, `created_at`/`updated_at` when checking order.
+5. `tearDown()`: `forceDelete()` of everything created, including what the API itself created; `parent::tearDown()` last. Do not add `RefreshDatabase`.
+6. Delete data created inside a method in `finally`.
+7. For an endpoint check: success, 401 for a guest, 403/404 for someone else's resource, 404, 422, a deleted profile.
+8. Check both the response and the database state (`refresh()`, `assertSoftDeleted`).
+9. Events: `Event::fake([Specific::class])`. Search: `MessageIndex::refresh()`, not `sleep`.
+10. Do not access the network (`withAvatar()`), the working database or the `messages` index.
+11. New migration → `make test-db-install`. The API changed → `make openapi`.
+12. Run the file, then `make check`.
 
-## 12. Не проверено
+## 12. Not verified
 
-- Проходит ли набор сейчас: тесты не запускались.
-- Действие `@depends` в PHPUnit 13.5.5 (см. раздел 7).
-- Предположение: параллельный запуск (paratest) небезопасен, так как база, индексы и фиксированные email общие. В `composer.json` его нет.
+- Whether the suite passes now: the tests were not run.
+- The effect of `@depends` in PHPUnit 13.5.5 (see section 7).
+- Assumption: a parallel run (paratest) is unsafe, because the database, indexes and fixed emails are shared. It is not in `composer.json`.
