@@ -62,6 +62,24 @@ class ChangePasswordTest extends TestCase
         $this->assertTrue(Hash::check(self::PASSWORD, $this->user->refresh()->password));
     }
 
+    public function testConfirmationIsRequired(): void
+    {
+        $this->actingAs($this->user)->post(self::URL, ['password' => self::PASSWORD, 'new_password' => 'secret123'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.new_password_confirmation', ['The new password confirmation field is required.']);
+
+        $this->assertTrue(Hash::check(self::PASSWORD, $this->user->refresh()->password));
+    }
+
+    public function testEmptyConfirmationIsRejected(): void
+    {
+        $this->actingAs($this->user)->post(self::URL, $this->data('secret123', ''))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['new_password_confirmation']);
+
+        $this->assertTrue(Hash::check(self::PASSWORD, $this->user->refresh()->password));
+    }
+
     /**
      * @return array<string, string>
      */
