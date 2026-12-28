@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Dto\Message\SentMessagesDto;
 use App\Events\MessageSent;
 use App\Helpers\User\Visibility;
 use App\Http\Requests\Message\ChunkRequest;
@@ -19,6 +20,9 @@ use App\Models\User;
 use App\Repositories\Message\MessageRepositoryInterface;
 use App\Services\Message\DeleteService;
 use App\Services\Message\SendService;
+use App\Services\QueueMessage\EnqueueService;
+use Illuminate\Broadcasting\BroadcastEvent;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
@@ -31,11 +35,18 @@ class MessagesController extends BaseApiController
 
     private DeleteService $deleteService;
 
-    public function __construct(MessageRepositoryInterface $messageRepository, SendService $sendService, DeleteService $deleteService)
-    {
+    private EnqueueService $enqueueService;
+
+    public function __construct(
+        MessageRepositoryInterface $messageRepository,
+        SendService $sendService,
+        DeleteService $deleteService,
+        EnqueueService $enqueueService,
+    ) {
         $this->messageRepository = $messageRepository;
         $this->sendService = $sendService;
         $this->deleteService = $deleteService;
+        $this->enqueueService = $enqueueService;
     }
 
     public function search(SearchRequest $request): JsonResource
@@ -78,14 +89,23 @@ class MessagesController extends BaseApiController
         return new EmptyResource($request);
     }
 
+    /**
+     * @throws ModelNotFoundException for OpenAPI: Scramble does not see what the transaction closure throws
+     */
     public function send(SendRequest $request): JsonResponse
     {
         $user = $this->currentUser();
 
-        $sent = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
+        $sent = DB::transaction(function () use ($user, $request): SentMessagesDto {
+            $sent = $this->sendService->send($user->id, $request->getDialogId(), $request->getText());
 
-        // read after sending: SendService creates the partner dialog if it did not exist
-        event(new MessageSent(Dialog::query()->findOrFail($request->getDialogId()), $sent->getPartnerMessage()));
+            // read after sending: SendService creates the partner dialog if it did not exist
+            $event = new MessageSent(Dialog::query()->findOrFail($request->getDialogId()), $sent->getPartnerMessage());
+            // what event() does, but the message is saved together with the data
+            $this->enqueueService->enqueue(new BroadcastEvent($event), 'default');
+
+            return $sent;
+        });
 
         return new MessageResource($sent->getMessage())->response()->setStatusCode(JsonResponse::HTTP_CREATED);
     }

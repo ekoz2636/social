@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\Dialog;
 use App\Models\Message;
+use App\Models\QueueMessage;
 use App\Models\User;
 use App\Services\Elasticsearch\MessageIndex;
 use Elastic\Elasticsearch\Client;
@@ -104,6 +105,7 @@ class MessagesTest extends TestCase
         $this->partnerDialog->forceDelete();
         $this->user->forceDelete();
         $this->partner->forceDelete();
+        QueueMessage::query()->delete();
 
         parent::tearDown();
     }

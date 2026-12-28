@@ -7,8 +7,10 @@ namespace Tests\Feature\Api;
 use App\Events\MessageSent;
 use App\Models\Dialog;
 use App\Models\Message;
+use App\Models\QueueMessage;
 use App\Models\User;
-use Illuminate\Support\Facades\Event;
+use Illuminate\Broadcasting\BroadcastEvent;
+use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -42,6 +44,7 @@ class DialogTest extends TestCase
         Dialog::withTrashed()->whereIn('owner_id', $userIds)->forceDelete();
         $this->user->forceDelete();
         $this->partner->forceDelete();
+        QueueMessage::query()->delete();
 
         parent::tearDown();
     }
@@ -59,7 +62,7 @@ class DialogTest extends TestCase
 
     public function testBothSidesGetTheSameChannelAfterTheFirstMessage(): void
     {
-        Event::fake([MessageSent::class]);
+        Queue::fake([BroadcastEvent::class]);
 
         $this->post('/api/messages/send', ['dialogId' => $this->dialog->id, 'text' => 'Hello'])->assertCreated();
         $partnerDialog = Dialog::query()->where('owner_id', $this->partner->id)->firstOrFail();
@@ -72,7 +75,9 @@ class DialogTest extends TestCase
         $this->post('/api/messages/send', ['dialogId' => $partnerDialog->id, 'text' => 'Hi'])->assertCreated();
 
         $sent = [];
-        Event::assertDispatched(MessageSent::class, function (MessageSent $event) use ($channel, &$sent): bool {
+        Queue::assertPushed(BroadcastEvent::class, function (BroadcastEvent $job) use ($channel, &$sent): bool {
+            $event = $job->event;
+            $this->assertInstanceOf(MessageSent::class, $event);
             $this->assertSame("private-{$channel}", $event->broadcastOn()->name);
             $message = $event->receiverMessage->resolve();
             $sent[] = [$message['dialogId'], $message['text']];
