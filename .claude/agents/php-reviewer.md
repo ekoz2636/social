@@ -49,7 +49,7 @@ Comprehensive code review (PHP 8.5, Laravel 13). READ-ONLY — does not change c
 - The repository is injected by interface, a new one is bound in `RepositoriesServiceProvider`; the method exists in both the interface and the implementation
 - Repositories and `Services\Message` do not accept `Request`
 - The Elasticsearch client is used only inside `MessageIndex`; `env()` — only in `config/`
-- `DB::transaction` — in the controller; jobs — with `->afterCommit()`; the event — after the transaction
+- `DB::transaction` — in the controller; jobs and the event — through `EnqueueService::enqueue()` inside it, not `dispatch()` or `event()`
 - A new queue is added to `--queue` of the `queue` service in `docker-compose.yml`
 
 ### 2. Business logic

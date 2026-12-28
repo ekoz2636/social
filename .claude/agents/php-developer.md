@@ -54,7 +54,7 @@ Migration (if storage-architect did not create it) → Model (`$fillable`, `@pro
 ### Skeleton and layers
 7. Old-style Laravel skeleton: middleware and aliases — `app/Http/Kernel.php`, commands — `app/Console/Kernel.php`, errors — `app/Exceptions/Handler.php`, providers — `config/app.php`, limits — `RouteServiceProvider`. Do not generate `Application::configure()->withMiddleware()/withRouting()/withExceptions()` or `bootstrap/providers.php`.
 8. FormRequest: `authorize()` returns `true`, `rules()` uses arrays, fields are camelCase, data is exposed by getters (`getDialogId(): int`). Do not repeat `(int) $request->post('id')` from `DialogsController`.
-9. The controller extends `BaseApiController` and is thin: `$this->currentUser()`, `DB::transaction` around the write, the event after the transaction. Inject the repository by interface.
+9. The controller extends `BaseApiController` and is thin: `$this->currentUser()`, `DB::transaction` around the write, the event through `EnqueueService::enqueue()` inside it. Inject the repository by interface.
 10. The response is a subclass of `AbstractResource` without the `Resource` suffix in its name, with camelCase keys; an empty one is `EmptyResource`; 201 — `->response()->setStatusCode(JsonResponse::HTTP_CREATED)`. Do not return a model directly.
 11. The route goes in `routes/api.php`, GET and POST only, in the group for its access level; a numeric id in the path — `->where('id', '[0-9]{1,18}')`.
 
@@ -62,7 +62,7 @@ Migration (if storage-architect did not create it) → Model (`$fillable`, `@pro
 12. There are no Policies/gates: verify ownership manually by `owner_id` in every operation on `Dialog` and `Message`. Another user's profile — through `new Visibility($user)->getUser()`; do not save the model after this call.
 13. The model is mirrored: each participant has their own copy of the dialog and the message. Send only through `SendService` (both copies and `updated_at` of both dialogs); deletion affects only the owner's copy. Write a new message field to both copies.
 14. Load the partner including deleted ones: `withoutGlobalScope(SoftDeletingScope::class)` or `withTrashed()`. Add a new column to the explicit `select([...])` calls of the repositories. Lists — `with([...])`, `CHUNK_SIZE` 20, secondary sort by `id`.
-15. The Elasticsearch client is used only inside `MessageIndex`; the index is populated by jobs from `MessageRepository`. Dispatch a job with `->onQueue('…')->afterCommit()`; add a new queue to `--queue` of the `queue` service in `docker-compose.yml`.
+15. The Elasticsearch client is used only inside `MessageIndex`; the index is populated by jobs from `MessageRepository`. Send a job with `EnqueueService::enqueue($job, '…')` inside the transaction, not `dispatch()`; add a new queue to `--queue` of the `queue` service in `docker-compose.yml`.
 16. A migration is a new file with a named class, `up(): void` / `down(): void`, `unsignedBigInteger` + `foreign()`, an index for every FK. Do not edit old migrations; a NOT NULL column in an existing table needs a default or a backfill.
 
 ### Commands and environment

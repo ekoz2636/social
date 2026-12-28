@@ -11,7 +11,7 @@ user-invocable: false
 ### Framework
 
 - Test runner: PHPUnit 13 (no Pest)
-- Mock library: Mockery is installed, but the tests contain no mocks; they use `Event::fake([...])`, `Storage::fake` (already called in `TestCase`), `UploadedFile::fake()`
+- Mock library: mocks are used only in `BrokerQueueTest`, for the RabbitMQ driver classes (CI has no RabbitMQ); the other tests use `Event::fake([...])`, `Queue::fake([...])`, `Storage::fake` (already called in `TestCase`), `UploadedFile::fake()`
 - Assertion: PHPUnit and Laravel HTTP assertions (`assertOk`, `assertJsonPath`, `assertSoftDeleted`)
 - Coverage: no report is configured
 
@@ -103,7 +103,9 @@ class DialogTest extends TestCase
 
 - Internal classes are not mocked: controllers, services and repositories are tested through HTTP.
 - `Event::fake` — always with the events listed: `Event::fake([MessageSent::class])`.
-- The queue is `sync`, so indexing jobs run immediately; RabbitMQ and Redis are not needed.
+- The queue is `sync`, so jobs run right after the commit; RabbitMQ and Redis are not needed. An exception of a job does not reach the response: check `status` and `last_error` in `queue_messages`.
+- `MessageSent` is not dispatched with `event()`: use `Queue::fake([BroadcastEvent::class])` and take the event from `$job->event`. `Event::fake` does not see it.
+- A test that sends or deletes messages also deletes the rows of `queue_messages` in `tearDown()`; they have no owner, so all of them.
 - Before checking search — `$this->app->make(MessageIndex::class)->refresh()`, not `sleep()`.
 - The framework skips CSRF in tests; checking with it happens only in `CsrfTest`.
 

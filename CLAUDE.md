@@ -47,13 +47,13 @@ Details — `.claude/skills/code-style/SKILL.md`.
 - Input is a FormRequest with typed getters, the response is a Resource; a model is never returned directly from a controller.
 - There are no Policies or gates, `authorize()` is always `true`: every operation on `Dialog` and `Message` checks `owner_id` manually.
 - Another user's profile is returned only through `Visibility`; it changes the model in place, so the model must not be saved afterwards.
-- The controller opens the transaction; jobs use `->afterCommit()`, events go after the transaction.
-- Errors: `app/` has no custom exception classes and no `try/catch`. A refusal to the client is a Symfony HTTP exception, a broken invariant is `\LogicException`, `\RuntimeException`; the response is always JSON.
+- The controller opens the transaction. Jobs and broadcast events are not dispatched directly: `EnqueueService::enqueue()` inside the transaction writes them to `queue_messages`, they are published after the commit, and `queueMessages:publish` (the `scheduler` service, every minute) retries the failed ones.
+- Errors: `app/` has no custom exception classes and no `try/catch`, except the one in `PublishService::publish()`: a broker failure after the commit must not reach the client. A refusal to the client is a Symfony HTTP exception, a broken invariant is `\LogicException`, `\RuntimeException`; the response is always JSON.
 - API methods are only GET (read) and POST (change); routes are in `routes/api.php`.
 - After changing a route, FormRequest, Resource or migration — `make openapi`; `docs/openapi.json` is not edited by hand and is committed together with the code (CI verifies it).
 - Applied migrations are not edited — only a new file; after it — `make test-db-install`.
 - Add a new queue to `--queue` of the `queue` service in `docker-compose.yml`, otherwise nothing reads it.
-- Tests run on real PostgreSQL (`social_test`) and Elasticsearch (`messages_test`), without `RefreshDatabase` and mocks: a test deletes its own rows in `tearDown()`. Do not bypass the safeguard in `tests/TestCase.php`.
+- Tests run on real PostgreSQL (`social_test`) and Elasticsearch (`messages_test`), without `RefreshDatabase` and mocks (only `BrokerQueueTest` mocks the RabbitMQ driver classes): a test deletes its own rows in `tearDown()`. Do not bypass the safeguard in `tests/TestCase.php`.
 
 ## Commands
 

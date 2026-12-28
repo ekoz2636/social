@@ -31,15 +31,16 @@ app/
   Http/Resources          flat directory, base AbstractResource
   Http/Middleware         the only one with custom logic is DenyDeleted
   Services/{Message,User} SendService, DeleteService, RegisterService
+  Services/QueueMessage   EnqueueService, PublishService, BrokerQueue — messages for RabbitMQ
   Services/Elasticsearch  MessageIndex — the only wrapper around the ES client
-  Repositories/{User,Dialog,Message}  interface + Eloquent implementation
+  Repositories/{User,Dialog,Message,QueueMessage}  interface + Eloquent implementation
   Dto/{User,Dialog}       SaveDto, SettingsSaveDto, AddMessageDialogDto
-  Models                  User, Dialog, Message
+  Models                  User, Dialog, Message, QueueMessage
   Helpers/User            Visibility, Avatar, DateOfBirth
   Jobs                    MessageAddToIndex, MessagesDeleteFromIndex
   Events, Broadcasting    MessageSent, DialogChannel
   Rules                   MatchCurrentPassword, NotMatchCurrentPassword
-  Console/Commands        Elasticsearch/CreateIndex, E2e/Reset
+  Console/Commands        Elasticsearch/CreateIndex, E2e/Reset, QueueMessages/{Publish,Requeue}
   Utils                   Email, Randomize, Logstash/Logger, Faker
   Traits                  TimestampsFormat
   Providers
@@ -59,25 +60,34 @@ nginx → public/index.php → Http\Kernel
       ├─► RepositoryInterface directly (simple CRUD)
       └─► Model::query() directly (reads, owner check)
              MessageRepository ─► MessageIndex (search, synchronous)
-                               └► dispatch(Job)->afterCommit() ─► RabbitMQ ─► MessageIndex
-  → event(MessageSent) after the transaction ─► default queue ─► Reverb
+                               └► EnqueueService (job)
+      └─► EnqueueService (MessageSent), in the same transaction
+             EnqueueService ─► queue_messages ─► after the commit PublishService ─► RabbitMQ ─► worker ─► MessageIndex, Reverb
+                                               └► again by the scheduler: queueMessages:publish, every minute
   → Resource → JSON
 ```
 
 ### Where the logic lives
 - **Services** — scenarios spanning several entities; one public method named with a verb, no interface. `SendService::send(int $userId, int $dialogId, string $text): Message` checks the owner, creates the mirror dialog if it is missing, writes two copies of the message and updates `updated_at` of both dialogs.
-- **Repositories** — queries and writes. `MessageRepository::add()/massDelete()` dispatch the indexing jobs; `UserRepository` also handles avatar files.
-- **Controllers** are thin, but they hold the transactions, event dispatching, the owner check in `DialogsController`, and the application of `Visibility`.
+- **Repositories** — queries and writes. `MessageRepository::add()/massDelete()` enqueue the indexing jobs; `UserRepository` also handles avatar files.
+- **Controllers** are thin, but they hold the transactions, enqueuing of the event, the owner check in `DialogsController`, and the application of `Visibility`.
 - **Models** — relations and small behavior: `Dialog::getChannelName()`, `User::isCurrent()`, `User::fillDefaultAttributes()`, `setEmailAttribute()`.
 - **`Visibility`** — privacy: `new Visibility($user)->getUser()` hides fields of another user's profile and **mutates the model in place** — do not save it after the call.
 
 ### Transactions
 
 ```php
-$message = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
-// read after sending: SendService creates the partner dialog if it did not exist
-event(new MessageSent(Dialog::query()->findOrFail($request->getDialogId())));
+$sent = DB::transaction(function () use ($user, $request): SentMessagesDto {
+    $sent = $this->sendService->send($user->id, $request->getDialogId(), $request->getText());
+    // read after sending: SendService creates the partner dialog if it did not exist
+    $event = new MessageSent(Dialog::query()->findOrFail($request->getDialogId()), $sent->getPartnerMessage());
+    $this->enqueueService->enqueue(new BroadcastEvent($event), 'default');
+
+    return $sent;
+});
 ```
+
+Jobs and the event are saved together with the data and published after the commit (details — the storage skill). `PublishService::publish()` has the only `try/catch` of `app/`: the data is already committed, so a broker failure must not become a 500. Scramble does not see what is thrown inside the closure: add `@throws` to the action, otherwise the response disappears from OpenAPI.
 
 With a transaction: `MessagesController::{send,delete}`, `ProfileController::{editSave,changePassword,settingsSave}`. Without one (single writes): `DialogsController::{delete,restore}`, `ProfileController::{delete,restore}`, registration.
 
@@ -87,13 +97,13 @@ Providers are the `providers` array in `config/app.php`.
 
 | Provider | What it does |
 |-----------|------------|
-| `RepositoriesServiceProvider` | `bind` of the three repository interfaces |
+| `RepositoriesServiceProvider` | `bind` of the four repository interfaces |
 | `ElasticsearchServiceProvider` | `singleton` of the ES client and `MessageIndex` (index name from config) |
 | `AuthServiceProvider` | `Auth::provider('CustomUserProvider', …)`; `$policies` is empty |
 | `RouteServiceProvider` | the `api` group; rate limits: `api` 300/min and `auth` 10/min |
 | `BroadcastServiceProvider` | `Broadcast::routes()`, `routes/channels.php` |
 | `EventServiceProvider` | only the standard `Registered` |
-| `AppServiceProvider` | empty |
+| `AppServiceProvider` | `singleton` of `BrokerQueue` (remembers the channel in the confirm mode) and `EnqueueService` (collects the messages of a transaction) |
 
 `CustomUserProvider` is not a service provider but an `EloquentUserProvider` that also finds soft-deleted users.
 
@@ -147,8 +157,9 @@ A numeric `{id}` is `->where('id', '[0-9]{1,18}')`. Only GET and POST. For a rou
 | Scenario spanning several entities | `Services/<Entity>/<Action>Service` |
 | Database query/write | a method in `<Entity>RepositoryInterface` and its implementation; for a new repository — `bind` |
 | Data between layers | `Dto/<Entity>`, `createFromRequest` / `createFromModel` |
-| Background work | `Jobs`; `onQueue` + `afterCommit`; add a new queue to `docker-compose.yml` |
-| Realtime | `Events` (`ShouldBroadcast`), `Broadcasting` + `routes/channels.php`; after the transaction |
+| Background work | `Jobs`; `EnqueueService::enqueue($job, 'queue')` inside the transaction; add a new queue to `docker-compose.yml` |
+| Scheduled work | `Console/Commands` + `Console/Kernel::schedule()`, run by the `scheduler` service |
+| Realtime | `Events` (`ShouldBroadcast`), `Broadcasting` + `routes/channels.php`; `enqueue(new BroadcastEvent($event), 'default')` inside the transaction |
 | External client | `Services/<System>`, `singleton` in its own provider, `config/<system>.php` |
 | Rule about a user | `Helpers/User`; without domain logic — `Utils` |
 | Middleware | `Http/Middleware`, alias in `Http/Kernel.php` |
@@ -161,7 +172,7 @@ A numeric `{id}` is `->where('id', '[0-9]{1,18}')`. Only GET and POST. For a rou
 4. Send through `SendService`, not `MessageRepository::add()` directly; delete only the owner's copy.
 5. Create and delete messages through `MessageRepository`, otherwise the index will diverge from the database.
 6. Another user's profile goes through `Visibility`; load a deleted partner explicitly (`withTrashed()` / `withoutGlobalScope(SoftDeletingScope::class)`).
-7. The controller opens the transaction; jobs use `afterCommit()`, events go after it.
+7. The controller opens the transaction; jobs and events are enqueued inside it with `EnqueueService`, not with `dispatch()` or `event()`.
 8. Repositories and `Services\Message` do not accept a `Request`.
 9. A service or repository does not depend on a controller; a repository does not depend on a FormRequest or Resource; a model does not call a service, repository or job.
 

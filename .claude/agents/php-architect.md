@@ -61,7 +61,7 @@ Code duplication is an architectural defect. Better to spend 2 minutes searching
 3. Flow: FormRequest with typed getters → thin controller (`BaseApiController`) → service and/or repository by interface → Resource (`AbstractResource`).
 4. A service (`app/Services/<Domain>/<Action>Service`) is a scenario spanning several entities, with one public method and no interface. A repository is always a pair `XRepository` + `XRepositoryInterface` side by side, with `bind` in `RepositoriesServiceProvider`.
 5. Repositories and `Services\Message` do not accept `Request` — only scalars, models and DTOs.
-6. The controller sets the transaction boundary (`DB::transaction`); single writes (deleting/restoring a profile or dialog, registration) go without one. Jobs — `->afterCommit()`, the event — after the transaction.
+6. The controller sets the transaction boundary (`DB::transaction`); single writes (deleting/restoring a profile or dialog, registration) go without one. Jobs and the event — through `EnqueueService::enqueue()` inside the transaction.
 7. An external client is a wrapper in `app/Services/<System>`, a `singleton` in its own provider, with parameters in `config/<system>.php`. `env()` — only in `config/`.
 
 ### Data model and access
