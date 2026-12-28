@@ -10,13 +10,23 @@ use Illuminate\Support\Facades\Auth;
 
 class DialogChannel
 {
-    public function join(User $user, int $dialogIdOne, int $dialogIdTwo): bool
+    // same shape as the numeric ids in routes/api.php
+    private const string ID_PATTERN = '/^[0-9]{1,18}$/D';
+
+    /**
+     * The ids come from the channel name as is, so they are strings and may be anything.
+     */
+    public function join(User $user, string $dialogIdOne, string $dialogIdTwo): bool
     {
+        if (preg_match(self::ID_PATTERN, $dialogIdOne) !== 1 || preg_match(self::ID_PATTERN, $dialogIdTwo) !== 1) {
+            return false;
+        }
+
         /** @var User $user */
         $user = Auth::user();
 
         return Dialog::query()
-            ->whereIn('id', [$dialogIdOne, $dialogIdTwo])
+            ->whereIn('id', [(int) $dialogIdOne, (int) $dialogIdTwo])
             ->where('owner_id', $user->id)
             ->exists();
     }
