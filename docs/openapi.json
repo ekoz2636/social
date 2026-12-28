@@ -309,15 +309,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "id": {
-                                        "type": "integer"
-                                    }
-                                },
-                                "required": [
-                                    "id"
-                                ]
+                                "$ref": "#/components/schemas/DialogIdRequest"
                             }
                         }
                     }
@@ -362,6 +354,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -377,15 +372,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "id": {
-                                        "type": "integer"
-                                    }
-                                },
-                                "required": [
-                                    "id"
-                                ]
+                                "$ref": "#/components/schemas/DialogIdRequest"
                             }
                         }
                     }
@@ -430,6 +417,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -1020,6 +1010,18 @@
                     "channel"
                 ],
                 "title": "DialogDetails"
+            },
+            "DialogIdRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id"
+                ],
+                "title": "DialogIdRequest"
             },
             "EditSaveRequest": {
                 "type": "object",
