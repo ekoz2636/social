@@ -9,6 +9,7 @@ use App\Models\Dialog;
 use App\Models\Message;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class DialogTest extends TestCase
@@ -102,6 +103,66 @@ class DialogTest extends TestCase
 
         $this->dialog->delete();
         $this->get("/api/dialogs/{$this->dialog->id}")->assertNotFound();
+    }
+
+    /**
+     * @param \Closure(int): array<string, mixed> $data
+     */
+    #[DataProvider('wrongIds')]
+    public function testDeleteAndRestoreRejectWrongId(string $action, \Closure $data): void
+    {
+        $isDeleted = $action === 'restore';
+        if ($isDeleted) {
+            $this->dialog->delete();
+        }
+
+        $this->post("/api/dialogs/{$action}", $data($this->dialog->id))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id']);
+
+        $this->assertSame($isDeleted, $this->dialog->refresh()->trashed());
+    }
+
+    /**
+     * @return array<string, array{string, \Closure(int): array<string, mixed>}>
+     */
+    public static function wrongIds(): array
+    {
+        $sets = [];
+        foreach (['delete', 'restore'] as $action) {
+            $sets += [
+                "{$action} without id" => [$action, static fn(int $id): array => []],
+                "{$action} with null" => [$action, static fn(int $id): array => ['id' => null]],
+                "{$action} with trailing letters" => [$action, static fn(int $id): array => ['id' => "{$id}abc"]],
+                "{$action} with a fraction" => [$action, static fn(int $id): array => ['id' => "{$id}.5"]],
+                "{$action} with an array" => [$action, static fn(int $id): array => ['id' => [$id]]],
+            ];
+        }
+
+        return $sets;
+    }
+
+    public function testDeleteAndRestoreAcceptNumericString(): void
+    {
+        $this->post('/api/dialogs/delete', ['id' => (string) $this->dialog->id])->assertOk();
+        $this->assertSoftDeleted($this->dialog);
+
+        $this->post('/api/dialogs/restore', ['id' => (string) $this->dialog->id])->assertOk();
+        $this->assertNotSoftDeleted($this->dialog);
+    }
+
+    public function testDeleteAndRestoreOfForeignDialog(): void
+    {
+        $this->actingAs($this->partner);
+
+        $this->post('/api/dialogs/delete', ['id' => $this->dialog->id])->assertForbidden()->assertJsonStructure(['message']);
+        $this->assertNotSoftDeleted($this->dialog);
+        $this->post('/api/dialogs/delete', ['id' => 999999999])->assertForbidden();
+
+        $this->dialog->delete();
+        $this->post('/api/dialogs/restore', ['id' => $this->dialog->id])->assertForbidden()->assertJsonStructure(['message']);
+        $this->assertSoftDeleted($this->dialog);
+        $this->post('/api/dialogs/restore', ['id' => 999999999])->assertForbidden();
     }
 
     public function testDeletedPartner(): void
