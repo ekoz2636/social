@@ -23,7 +23,7 @@ interface MessageRepositoryInterface
     /**
      * @param int[] $ids
      */
-    public function massDelete(array $ids): void;
+    public function massDelete(int $dialogId, int $ownerId, array $ids): void;
 
     public function add(AddMessageDialogDto $addMessageDialogDto, string $text, bool $type): Message;
 }

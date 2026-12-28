@@ -86,12 +86,16 @@ class MessageRepository implements MessageRepositoryInterface
     /**
      * @param int[] $ids
      */
-    public function massDelete(array $ids): void
+    public function massDelete(int $dialogId, int $ownerId, array $ids): void
     {
         $now = Carbon::now()->format(new Message()->getDateFormat());
 
+        // the owner, the dialog and the state are checked again: rows may change after the caller has read them
         DB::table(new Message()->getTable())
             ->whereIn('id', $ids)
+            ->where('dialog_id', $dialogId)
+            ->where('owner_id', $ownerId)
+            ->whereNull('deleted_at')
             ->update(['deleted_at' => $now]);
 
         dispatch(new MessagesDeleteFromIndex($ids)

@@ -31,24 +31,30 @@ class DeleteService
      */
     public function delete(array $ids): void
     {
+        /** @var User $user */
+        $user = Auth::user();
+
+        // ids that are unknown or already deleted are skipped: only the rows checked here may be changed below
+        $messages = Message::query()->whereIn('id', $ids)->get(['id', 'dialog_id', 'owner_id']);
         /** @var list<int> $dialogIds */
-        $dialogIds = Message::query()->whereIn('id', $ids)->groupBy('dialog_id')->pluck('dialog_id')->all();
+        $dialogIds = $messages->pluck('dialog_id')->unique()->values()->all();
         if (\count($dialogIds) === 0) {
             throw new NotFoundHttpException('Found no dialogs for presented messages');
         } elseif (\count($dialogIds) > 1) {
             throw new BadRequestHttpException('It is not allowed to delete messages from several dialogs per one request');
         }
 
-        $dialogId = $dialogIds[0];
-        /** @var Dialog $dialog */
-        $dialog = Dialog::query()->findOrFail($dialogId, ['owner_id']);
-        /** @var User $user */
-        $user = Auth::user();
-        if ($user->id !== $dialog->owner_id) {
+        if ($messages->contains(fn(Message $message) => $message->owner_id !== $user->id)) {
             throw new AccessDeniedHttpException('You are not allowed to delete these messages');
         }
 
-        $this->messageRepository->massDelete($ids);
+        $dialogId = $dialogIds[0];
+        // a deleted dialog keeps its messages until it is restored
+        Dialog::query()->findOrFail($dialogId, ['id']);
+
+        /** @var list<int> $messageIds */
+        $messageIds = $messages->pluck('id')->all();
+        $this->messageRepository->massDelete($dialogId, $user->id, $messageIds);
 
         $this->dialogRepository->updateUpdatedAt($dialogId);
     }
