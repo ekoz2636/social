@@ -117,9 +117,6 @@ class MessagesTest extends TestCase
         $this->assertTrue($response->asBool());
     }
 
-    /**
-     * @depends testSearchToolConnection
-     */
     public function testSearch(): void
     {
         sleep(1); // ES adds messages async so we have to wait a little
@@ -147,8 +144,6 @@ class MessagesTest extends TestCase
 
     /**
      * The client takes a page shorter than 20 as the last one, so deleted messages must not take places in it.
-     *
-     * @depends testSearchToolConnection
      */
     public function testSearchPageIsFullAfterIndexIsCreatedWithDeletedMessages(): void
     {
@@ -266,9 +261,6 @@ class MessagesTest extends TestCase
         }
     }
 
-    /**
-     * @depends testSearchToolConnection
-     */
     public function testSend(): void
     {
         $text = 'test text send 321';
@@ -319,9 +311,6 @@ class MessagesTest extends TestCase
         $this->assertInstanceOf(AccessDeniedHttpException::class, $responseWrongDialog->exception);
     }
 
-    /**
-     * @depends testSearchToolConnection
-     */
     public function testDelete(): void
     {
         $messages = Message::factory()->count(2)->create([
