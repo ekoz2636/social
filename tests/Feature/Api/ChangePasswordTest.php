@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api;
+
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class ChangePasswordTest extends TestCase
+{
+    private const string URL = '/api/profile/settings/change-password';
+    private const string PASSWORD = 'current-338830';
+
+    private User $user;
+
+    public function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create([
+            'password' => bcrypt(self::PASSWORD),
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function tearDown(): void
+    {
+        $this->user->forceDelete();
+
+        parent::tearDown();
+    }
+
+    public function testEdgeWhitespaceOfTheNewPasswordIsKept(): void
+    {
+        $newPassword = ' secret123 ';
+
+        $this->actingAs($this->user)->post(self::URL, $this->data($newPassword))
+            ->assertOk()
+            ->assertJsonPath('data.id', $this->user->id);
+
+        $hash = $this->user->refresh()->password;
+        $this->assertTrue(Hash::check($newPassword, $hash));
+        $this->assertFalse(Hash::check('secret123', $hash));
+
+        // the login form sends the password as it was typed, so only the untrimmed one may fit
+        $this->becomeGuest();
+        $this->post('/api/auth/login', ['email' => $this->user->email, 'password' => 'secret123'])->assertUnprocessable();
+        $this->assertGuest();
+        $this->post('/api/auth/login', ['email' => $this->user->email, 'password' => $newPassword])
+            ->assertOk()
+            ->assertJsonPath('data.id', $this->user->id);
+    }
+
+    public function testConfirmationIsComparedWithTheUntrimmedNewPassword(): void
+    {
+        $this->actingAs($this->user)->post(self::URL, $this->data('secret123 ', 'secret123'))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['new_password_confirmation']);
+
+        $this->assertTrue(Hash::check(self::PASSWORD, $this->user->refresh()->password));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function data(string $newPassword, ?string $confirmation = null): array
+    {
+        return [
+            'password' => self::PASSWORD,
+            'new_password' => $newPassword,
+            'new_password_confirmation' => $confirmation ?? $newPassword,
+        ];
+    }
+
+    /**
+     * A new browser: no session and no user kept by the guard from the previous request.
+     */
+    private function becomeGuest(): void
+    {
+        $this->flushSession();
+        $this->app->make('auth')->forgetGuards();
+    }
+}
