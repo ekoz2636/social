@@ -50,7 +50,12 @@ class DeleteService
 
         $dialogId = $dialogIds[0];
         // a deleted dialog keeps its messages until it is restored
-        Dialog::query()->findOrFail($dialogId, ['id']);
+        /** @var Dialog $dialog */
+        $dialog = Dialog::query()->findOrFail($dialogId, ['owner_id']);
+        // the dialog is changed below, so owning the messages is not enough
+        if ($dialog->owner_id !== $user->id) {
+            throw new AccessDeniedHttpException('You are not allowed to delete these messages');
+        }
 
         /** @var list<int> $messageIds */
         $messageIds = $messages->pluck('id')->all();

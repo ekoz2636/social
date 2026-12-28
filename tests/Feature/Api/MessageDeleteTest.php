@@ -147,6 +147,26 @@ class MessageDeleteTest extends TestCase
         $this->assertNotSoftDeleted($foreign);
     }
 
+    /**
+     * Inconsistent data: the message belongs to the user, its dialog does not. Deleting it would move the foreign dialog.
+     */
+    public function testOwnMessageInForeignDialog(): void
+    {
+        Dialog::query()->whereKey($this->partnerDialog->id)->update([Dialog::UPDATED_AT => self::DELETED_AT]);
+        $stray = Message::factory()->create([
+            'dialog_id' => $this->partnerDialog->id,
+            'owner_id' => $this->user->id,
+            'partner_id' => $this->partner->id,
+            'deleted_at' => null,
+        ]);
+
+        $response = $this->post(self::URL, ['ids' => [$stray->id]])->assertForbidden();
+
+        $this->assertSame('You are not allowed to delete these messages', $response->json('message'));
+        $this->assertNotSoftDeleted($stray);
+        $this->assertSame(self::DELETED_AT, $this->partnerDialog->refresh()->updated_at->format('Y-m-d H:i:s'));
+    }
+
     public function testOwnDeletedDialog(): void
     {
         $this->dialog->delete();
