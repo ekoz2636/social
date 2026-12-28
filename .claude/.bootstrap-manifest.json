@@ -1,0 +1,112 @@
+{
+  "version": "9.2.0",
+  "generated": "2026-12-28T05:29:46Z",
+  "files": {
+    "agents/analyst.md": {
+      "source": "template"
+    },
+    "agents/devops.md": {
+      "source": "template"
+    },
+    "agents/php-architect.md": {
+      "source": "template"
+    },
+    "agents/php-developer.md": {
+      "source": "template"
+    },
+    "agents/php-reviewer.md": {
+      "source": "template"
+    },
+    "agents/php-test-developer.md": {
+      "source": "template"
+    },
+    "agents/qa-engineer.md": {
+      "source": "template"
+    },
+    "agents/storage-architect.md": {
+      "source": "template"
+    },
+    "skills/architecture/SKILL.md": {
+      "source": "template"
+    },
+    "skills/code-style/SKILL.md": {
+      "source": "template"
+    },
+    "skills/github/SKILL.md": {
+      "source": "user"
+    },
+    "skills/memory/SKILL.md": {
+      "source": "template"
+    },
+    "skills/pipeline/SKILL.md": {
+      "source": "template"
+    },
+    "skills/p/SKILL.md": {
+      "source": "template"
+    },
+    "skills/storage/SKILL.md": {
+      "source": "template"
+    },
+    "skills/testing/SKILL.md": {
+      "source": "template"
+    },
+    "pipelines/api-docs.md": {
+      "source": "template"
+    },
+    "pipelines/brainstorm.md": {
+      "source": "template"
+    },
+    "pipelines/fix-code.md": {
+      "source": "template"
+    },
+    "pipelines/full-feature.md": {
+      "source": "template"
+    },
+    "pipelines/github.md": {
+      "source": "user"
+    },
+    "pipelines/new-code.md": {
+      "source": "template"
+    },
+    "pipelines/qa-docs.md": {
+      "source": "template"
+    },
+    "pipelines/review.md": {
+      "source": "template"
+    },
+    "pipelines/tests.md": {
+      "source": "template"
+    },
+    "scripts/verify-bootstrap.sh": {
+      "source": "template"
+    }
+  },
+  "hashes": {
+    "agents/analyst.md": "sha256:43c1aeeb3914857868a9deb2a551ec689d16810feb2f1751ef175230d9da6a3b",
+    "agents/devops.md": "sha256:4765416be0793cc7ea7dd063a694ac4e9d2ac5c585d9969de84a8358754d2b26",
+    "agents/php-architect.md": "sha256:9f0dd43164bcf3262d0f8f633968666d98fa4f8bfb22f9903c5e554470c982a8",
+    "agents/php-developer.md": "sha256:18d3562b5cb9752a60d538b10765e2625428c41b1a2e62871ce7b6ec46bcf515",
+    "agents/php-reviewer.md": "sha256:1123b8497cbea37f305a804a91c488ced0e45c2928dba1ce0f74397cf4983a52",
+    "agents/php-test-developer.md": "sha256:0c97e16da7fd5b248b917a51c0a28e769b445f428927565f3167ff4c1201e520",
+    "agents/qa-engineer.md": "sha256:06dbdc781cfdfe4dd0d33f9c2b43703f13f92c9671e469d684ac735295969c54",
+    "agents/storage-architect.md": "sha256:d07c40868e5e9fbfa5f7f424cda34264ea197b1042899520a912a18650ebb9d9",
+    "skills/architecture/SKILL.md": "sha256:8c2f8abbee1646bd3b03421fcdba8979289db2d106d5d0c5b82fa4ac6792fecf",
+    "skills/code-style/SKILL.md": "sha256:e952a2710acd5bfa5e745f50bcfcf7033cf12d48a5b1a24f47686ca48f8a617a",
+    "skills/github/SKILL.md": "sha256:2bdfe18597dd9146361913272268847cb41d2ffd6b23f073d3657733a0028c54",
+    "skills/memory/SKILL.md": "sha256:558bff228299bf553126c11ab18735c7dc3858bfaee0d5e7845dd6fbc9d92372",
+    "skills/pipeline/SKILL.md": "sha256:9244db88a6798e1d16e9c76d2af012ad4433e7eadcd1ca968a0a299b860d5404",
+    "skills/p/SKILL.md": "sha256:2e432581e4687d8b14434a7eadd15cca42affb517deedae7deaca882e4200fb5",
+    "skills/storage/SKILL.md": "sha256:a04137585b5bab21af97fdd524922494aa598bdfeceb25909c2fb3a902fc7143",
+    "skills/testing/SKILL.md": "sha256:85ee64ceb0a1f7d4c95ac0591032d6d6274b97eb725c48b2e61617f4aaf76a41",
+    "pipelines/api-docs.md": "sha256:0543de8dcecbf6eea7ebfbbd3690698519e534b982806dd41234a140e32698eb",
+    "pipelines/brainstorm.md": "sha256:870fe75e3cd2f03c6da38940031c5118725715c3da52cf1ac322e3a92e3fe142",
+    "pipelines/fix-code.md": "sha256:a4cbc43a12f4c175bab86cc24d54148d2ca847fa663798011dd05699491738c2",
+    "pipelines/full-feature.md": "sha256:10175732fc53143e23e47f13c22d423e841ae7154b53a2c3671a98b70e54e490",
+    "pipelines/github.md": "sha256:cd502bb738700e3e877c77c4fb37c1eb5ac2483d557bad6b009baf03e37c7432",
+    "pipelines/new-code.md": "sha256:d6fc418c30d8cfe52f387d2e0c52bb74a70ef80041662ee89fe49de042ca0363",
+    "pipelines/qa-docs.md": "sha256:bfe4e64ef41f68e7a960c5328cdc33a1e831c7fc2359271c7d80f63f5fdea5b4",
+    "pipelines/review.md": "sha256:4bc3745df1238d4a858fed265635e983f30f24902d475360b849bc52cb3d9847",
+    "pipelines/tests.md": "sha256:1be32f112e401057e5948e7aa7d7cd56649a456a9e3da263fc256a2a078d7656",
+    "scripts/verify-bootstrap.sh": "sha256:4b214327818481bd463bd5aa01bc9e71ab536d2864303b0208d36a0aaa13740c"
+  }
+}

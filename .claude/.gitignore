@@ -1,0 +1,6 @@
+# Runtime-артефакты хуков и bootstrap — не для коммита
+.cache/
+memory/usage.jsonl
+memory/.hook-errors.log
+database/schema.sql
+database/migrations.txt

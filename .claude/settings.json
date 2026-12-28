@@ -1,0 +1,76 @@
+{
+  "enableAllProjectMcpServers": true,
+  "permissions": {
+    "allow": [
+      "Read",
+      "Write",
+      "Edit",
+      "Read(.claude/**)",
+      "Edit(.claude/**)",
+      "WebSearch",
+      "WebFetch",
+      "Bash(wc:*)",
+      "Bash(sort:*)",
+      "Bash(du:*)",
+      "Bash(touch:*)",
+      "Bash(test:*)",
+      "Bash(mkdir:*)",
+      "Bash(git status:*)",
+      "Bash(git log:*)",
+      "Bash(git diff:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(make:*)",
+      "Bash(curl:*)",
+      "Bash(chmod:*)",
+      "Bash(bash:*)",
+      "Bash(composer:*)",
+      "Bash(php:*)",
+      "mcp__plugin_context7_context7__*",
+      "mcp__docker__*"
+    ],
+    "ask": [
+      "Bash(make db-install:*)",
+      "Bash(make project-install:*)",
+      "Bash(make env-install:*)"
+    ],
+    "deny": [
+      "Bash(*npm install -g*)",
+      "Bash(*npm i -g*)",
+      "Bash(*yarn global add*)",
+      "Bash(*pnpm add -g*)",
+      "Bash(*curl*|*bash*)",
+      "Bash(*curl*|*sh*)",
+      "Bash(*wget*|*bash*)",
+      "Bash(*wget*|*sh*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Task|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $CLAUDE_PROJECT_DIR/.claude/scripts/hooks/track-agent.sh"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $CLAUDE_PROJECT_DIR/.claude/scripts/hooks/maintain-memory.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash $CLAUDE_PROJECT_DIR/.claude/scripts/hooks/update-schema.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
