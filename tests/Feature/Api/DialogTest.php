@@ -65,6 +65,8 @@ class DialogTest extends TestCase
         $channel = "dialog.{$this->dialog->id}.{$partnerDialog->id}";
 
         $this->get("/api/dialogs/{$this->dialog->id}")->assertJsonPath('data.channel', $channel);
+        // another user means another browser: the session is bound to the password hash of its user
+        $this->flushSession();
         $this->actingAs($this->partner)->get("/api/dialogs/{$partnerDialog->id}")->assertJsonPath('data.channel', $channel);
         $this->post('/api/messages/send', ['dialogId' => $partnerDialog->id, 'text' => 'Hi'])->assertCreated();
 

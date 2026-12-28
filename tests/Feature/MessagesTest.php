@@ -131,6 +131,8 @@ class MessagesTest extends TestCase
             'text' => $this->message->text,
         ]);
 
+        // another user means another browser: the session is bound to the password hash of its user
+        $this->flushSession();
         $partnerActing = $this->actingAs($this->partner);
         $response = $partnerActing->get(
             "/api/messages/search?dialogId={$this->partnerDialog->id}&text={$text}"

@@ -66,6 +66,8 @@ class ErrorsTest extends TestCase
             ->assertHeader('X-RateLimit-Limit', '300')
             ->assertHeader('X-RateLimit-Remaining', '299');
         $this->actingAs($this->user)->get('/api/dialogs/chunk')->assertHeader('X-RateLimit-Remaining', '298');
+        // another user means another browser: the session is bound to the password hash of its user
+        $this->flushSession();
         $this->actingAs($this->deletedUser)->get('/api/dialogs/chunk')->assertHeader('X-RateLimit-Remaining', '299');
     }
 }
