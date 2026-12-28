@@ -25,9 +25,6 @@ class RegisterTest extends TestCase
         $user->forceDelete();
     }
 
-    /**
-     * @depends testRegister
-     */
     public function testRegisterFull(): void
     {
         $post = [

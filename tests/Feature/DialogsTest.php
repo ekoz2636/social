@@ -123,9 +123,6 @@ class DialogsTest extends TestCase
         ]);
     }
 
-    /**
-     * @depends testChunk
-     */
     public function testChunkOffset(): void
     {
         /** @var User $secondPartner */

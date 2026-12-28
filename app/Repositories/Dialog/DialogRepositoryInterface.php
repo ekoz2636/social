@@ -20,5 +20,12 @@ interface DialogRepositoryInterface
 
     public function create(int $ownerId, int $partnerId, ?int $partnerDialogId): Dialog;
 
+    /**
+     * @param int[] $ids
+     *
+     * @return Collection<int, Dialog> locked dialogs keyed by id
+     */
+    public function lockForUpdate(array $ids): Collection;
+
     public function updateUpdatedAt(int $dialogId, ?string $datetime = null): Dialog;
 }

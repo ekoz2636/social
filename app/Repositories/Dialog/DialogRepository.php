@@ -96,6 +96,23 @@ class DialogRepository implements DialogRepositoryInterface
         return $dialog;
     }
 
+    /**
+     * @param int[] $ids
+     *
+     * @return Collection<int, Dialog> locked dialogs keyed by id
+     */
+    public function lockForUpdate(array $ids): Collection
+    {
+        // one statement in id order: every transaction takes the row locks in the same sequence
+        return Dialog::withTrashed()
+            ->select(['id', 'owner_id', 'partner_id', 'partner_dialog_id'])
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+    }
+
     public function updateUpdatedAt(int $dialogId, ?string $datetime = null): Dialog
     {
         /** @var Dialog $dialog */

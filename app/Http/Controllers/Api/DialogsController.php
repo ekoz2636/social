@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Requests\Dialog\DialogIdRequest;
 use App\Http\Resources\Dialog as DialogResource;
 use App\Http\Resources\DialogDetails;
 use App\Http\Resources\EmptyResource;
 use App\Http\Resources\User as UserResource;
 use App\Models\Dialog;
 use App\Repositories\Dialog\DialogRepositoryInterface;
-use Dedoc\Scramble\Attributes\BodyParameter;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
@@ -50,10 +50,9 @@ class DialogsController extends BaseApiController
         return new DialogDetails($dialog);
     }
 
-    #[BodyParameter('id', required: true, type: 'int')]
-    public function delete(Request $request): JsonResource
+    public function delete(DialogIdRequest $request): JsonResource
     {
-        $dialogId = (int) $request->post('id');
+        $dialogId = $request->getId();
         $ownerId = Dialog::query()->select('owner_id')->where('id', $dialogId)->value('owner_id');
         $user = $this->currentUser();
         if ($user->id !== $ownerId) {
@@ -65,10 +64,9 @@ class DialogsController extends BaseApiController
         return new EmptyResource($request);
     }
 
-    #[BodyParameter('id', required: true, type: 'int')]
-    public function restore(Request $request): JsonResource
+    public function restore(DialogIdRequest $request): JsonResource
     {
-        $dialogId = (int) $request->post('id');
+        $dialogId = $request->getId();
         $ownerId = Dialog::withTrashed()->select('owner_id')->where('id', $dialogId)->value('owner_id');
         $user = $this->currentUser();
         if ($user->id !== $ownerId) {

@@ -36,9 +36,6 @@ class ProfileTest extends TestCase
         $this->assertNotNull($this->user->deleted_at);
     }
 
-    /**
-     * @depends testDelete
-     */
     public function testRestore(): void
     {
         $this->user->delete();
@@ -78,9 +75,6 @@ class ProfileTest extends TestCase
         $response->assertJsonValidationErrors(['lastName' => 'The last name field is required.']);
     }
 
-    /**
-     * @depends testEditSaveSimple
-     */
     public function testEditSaveDateOfBirth(): void
     {
         $userActing = $this->actingAs($this->user);
@@ -136,9 +130,6 @@ class ProfileTest extends TestCase
         $this->assertNull($this->user->about);
     }
 
-    /**
-     * @depends testEditSaveSimple
-     */
     public function testEditSaveDateOfBirthValidationError(): void
     {
         $userActing = $this->actingAs($this->user);
@@ -164,9 +155,6 @@ class ProfileTest extends TestCase
         $response->assertJsonValidationErrors(['date' => 'Date of birth is greater than the current date.']);
     }
 
-    /**
-     * @depends testEditSaveSimple
-     */
     public function testEditSaveAvatar(): void
     {
         $userActing = $this->actingAs($this->user);
@@ -182,9 +170,6 @@ class ProfileTest extends TestCase
         Storage::delete(Avatar::getAvatarRelativePath($file->hashName()));
     }
 
-    /**
-     * @depends testEditSaveSimple
-     */
     public function testEditSaveAvatarValidationError(): void
     {
         $userActing = $this->actingAs($this->user);

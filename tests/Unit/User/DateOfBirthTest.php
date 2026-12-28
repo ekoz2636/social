@@ -28,18 +28,12 @@ class DateOfBirthTest extends TestCase
         DateOfBirth::getDate(29, 2, 2021);
     }
 
-    /**
-     * @depends testGetDate
-     */
     public function testGetDateFormatted(): void
     {
         $formatted = DateOfBirth::getDateFormatted(13, 10, 2020);
         $this->assertEquals('2020-10-13', $formatted);
     }
 
-    /**
-     * @depends testGetDate
-     */
     public function testGetDateFormattedFail(): void
     {
         $this->expectException(InvalidDateException::class);

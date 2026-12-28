@@ -11,7 +11,8 @@ class BroadcastServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Broadcast::routes();
+        // `deleted` needs a user, so `auth` has to run before it
+        Broadcast::routes(['middleware' => ['web', 'auth', 'deleted']]);
 
         require base_path('routes/channels.php');
     }
