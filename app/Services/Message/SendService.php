@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Message;
 
 use App\Dto\Dialog\AddMessageDialogDto;
+use App\Dto\Message\SentMessagesDto;
 use App\Models\Dialog;
 use App\Models\Message;
 use App\Repositories\Dialog\DialogRepositoryInterface;
@@ -24,7 +25,7 @@ class SendService
         $this->dialogRepository = $dialogRepository;
     }
 
-    public function send(int $userId, int $dialogId, string $text): Message
+    public function send(int $userId, int $dialogId, string $text): SentMessagesDto
     {
         /** @var Dialog $dialog */
         $dialog = Dialog::query()->findOrFail($dialogId, ['id', 'owner_id', 'partner_id', 'partner_dialog_id']);
@@ -49,6 +50,6 @@ class SendService
         $this->dialogRepository
             ->updateUpdatedAt($addPartnerMessageDialogDto->getDialogId(), $partnerMessage->created_at->format(Carbon::DEFAULT_TO_STRING_FORMAT));
 
-        return $message;
+        return new SentMessagesDto($message, $partnerMessage);
     }
 }

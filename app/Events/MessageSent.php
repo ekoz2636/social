@@ -24,16 +24,17 @@ class MessageSent implements ShouldBroadcast
     private string $channel;
 
     /**
-     * @param Dialog $dialog dialog of the sender
+     * @param Dialog  $dialog          dialog of the sender
+     * @param Message $receiverMessage the receiver's copy of the message that has just been sent
      */
-    public function __construct(Dialog $dialog)
+    public function __construct(Dialog $dialog, Message $receiverMessage)
     {
         $this->channel = $dialog->getChannelName() ?? throw new \LogicException("Dialog {$dialog->id} has no partner dialog");
 
-        $receiverMessage = Message::query()
-            ->where(['dialog_id' => $dialog->partner_dialog_id])
-            ->orderByDesc('id')
-            ->firstOrFail(['id', 'dialog_id', 'owner_id', 'text', 'created_at']);
+        // the copy is passed in, not looked up: the newest row of the partner dialog may belong to another request
+        if ($receiverMessage->dialog_id !== $dialog->partner_dialog_id) {
+            throw new \LogicException("Message {$receiverMessage->id} does not belong to the partner dialog of dialog {$dialog->id}");
+        }
 
         $this->receiverMessage = new MessageSentResource($receiverMessage);
     }

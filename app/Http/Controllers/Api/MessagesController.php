@@ -82,12 +82,12 @@ class MessagesController extends BaseApiController
     {
         $user = $this->currentUser();
 
-        $message = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
+        $sent = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
 
         // read after sending: SendService creates the partner dialog if it did not exist
-        event(new MessageSent(Dialog::query()->findOrFail($request->getDialogId())));
+        event(new MessageSent(Dialog::query()->findOrFail($request->getDialogId()), $sent->getPartnerMessage()));
 
-        return new MessageResource($message)->response()->setStatusCode(JsonResponse::HTTP_CREATED);
+        return new MessageResource($sent->getMessage())->response()->setStatusCode(JsonResponse::HTTP_CREATED);
     }
 
     private function getPartner(int $dialogId, User $owner): User
