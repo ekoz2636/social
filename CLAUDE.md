@@ -42,10 +42,15 @@ Details — `.claude/skills/code-style/SKILL.md`.
 - `env()` — only in `config/`.
 - Constructors (promotion + `readonly` or explicit properties), model access (repository or `Model::query()`), the current user (as a parameter or via `Auth::user()`), the two Carbon classes: the project has both variants without a single rule — follow the neighboring files of the module, do not rewrite existing code unless asked.
 
+### Rules with ids
+
+`.claude/rules/php/*.yaml` — simplicity, data, queues and logs, tests; how to read them — `.claude/rules/README.md`. `red-team` and `php-reviewer` cite the ids.
+
 ### Project Conventions
 
 - Input is a FormRequest with typed getters, the response is a Resource; a model is never returned directly from a controller.
-- There are no Policies or gates, `authorize()` is always `true`: every operation on `Dialog` and `Message` checks `owner_id` manually.
+- There are no Policies or gates, `authorize()` is always `true`: every operation on `Dialog` and `Message` checks `owner_id` manually. In new code another user's object gives 404, the same as a missing one; endpoints that answer 403 are changed only by a separate task.
+- New methods of services and repositories accept ids, scalars and DTOs, not models.
 - Another user's profile is returned only through `Visibility`; it changes the model in place, so the model must not be saved afterwards.
 - The controller opens the transaction. Jobs and broadcast events are not dispatched directly: `EnqueueService::enqueue()` inside the transaction writes them to `queue_messages`, they are published after the commit, and `queueMessages:publish` (the `scheduler` service, every minute) retries the failed ones.
 - Errors: `app/` has no custom exception classes and no `try/catch`, except the one in `PublishService::publish()`: a broker failure after the commit must not reach the client. A refusal to the client is a Symfony HTTP exception, a broken invariant is `\LogicException`, `\RuntimeException`; the response is always JSON.
@@ -100,6 +105,7 @@ Details — `.claude/skills/architecture/SKILL.md` (layers, routes, where to put
 | php-developer | `.claude/agents/php-developer.md` | Writing PHP code by the architect's plan |
 | php-test-developer | `.claude/agents/php-test-developer.md` | Writing tests for PHP code |
 | php-reviewer | `.claude/agents/php-reviewer.md` | Comprehensive PHP code review: architecture, logic, security, optimization |
+| red-team | `.claude/agents/red-team.md` | Attacks the plan before the code and the tests before the review |
 | devops | `.claude/agents/devops.md` | CI/CD, Docker, infrastructure, local environment, diagnostics |
 | qa-engineer | `.claude/agents/qa-engineer.md` | QA: test plans, checklists, Postman collections, API smoke checks |
 
@@ -117,6 +123,8 @@ Details — `.claude/skills/architecture/SKILL.md` (layers, routes, where to put
 | github | `.claude/skills/github/` | GitHub integration: issues and PRs via GitHub MCP (`mcp__github__*`), repository ekoz2636/social |
 
 ## Pipelines
+
+In new-code, full-feature and fix-code `red-team` attacks the plan before the code (`RED_TEAM_PLAN`), the user confirms the plan after that. In these three and in tests it attacks the tests before the review (`RED_TEAM_TESTS`).
 
 | Pipeline | File | Description |
 |----------|------|----------|
@@ -136,3 +144,4 @@ Details — `.claude/skills/architecture/SKILL.md` (layers, routes, where to put
 - Database: `database/migrations/`
 - Memory: `.claude/memory/`
 - Pipelines: `.claude/pipelines/`
+- Rules: `.claude/rules/`

@@ -23,6 +23,7 @@ Planning of modules, services and architecture (PHP 8.5, Laravel 13). READ-ONLY 
 - `.claude/memory/issues.md` — known issues
 - `.claude/database/schema.sql` — DB schema (updated automatically; if the file is missing, use `database/migrations/`)
 - `app/` — code of the existing modules (scan it directly)
+- `.claude/rules/php/` — rules with ids: `code.yaml`, `data.yaml`, `async.yaml`; the `red-team` agent checks the plan against them
 - `.claude/skills/architecture/SKILL.md` — architectural patterns
 - `.claude/skills/storage/SKILL.md` — storage patterns
 - `.claude/skills/github/SKILL.md` — GitHub operations via MCP (`mcp__github__*`); the `gh` CLI is not installed
@@ -60,7 +61,7 @@ Code duplication is an architectural defect. Better to spend 2 minutes searching
 2. The code is divided by technical layer, and by entity within a layer (`User`, `Dialog`, `Message`). There are no modules. The directories `Policies`, `Listeners`, `Observers`, `Actions`, `Enums`, `Contracts` do not exist — do not introduce them along the way.
 3. Flow: FormRequest with typed getters → thin controller (`BaseApiController`) → service and/or repository by interface → Resource (`AbstractResource`).
 4. A service (`app/Services/<Domain>/<Action>Service`) is a scenario spanning several entities, with one public method and no interface. A repository is always a pair `XRepository` + `XRepositoryInterface` side by side, with `bind` in `RepositoriesServiceProvider`.
-5. Repositories and `Services\Message` do not accept `Request` — only scalars, models and DTOs.
+5. Repositories and `Services\Message` do not accept `Request`. New methods of services and repositories accept ids, scalars and DTOs, not models (`code.pass-id-not-model`).
 6. The controller sets the transaction boundary (`DB::transaction`); single writes (deleting/restoring a profile or dialog, registration) go without one. Jobs and the event — through `EnqueueService::enqueue()` inside the transaction.
 7. An external client is a wrapper in `app/Services/<System>`, a `singleton` in its own provider, with parameters in `config/<system>.php`. `env()` — only in `config/`.
 
@@ -68,7 +69,7 @@ Code duplication is an architectural defect. Better to spend 2 minutes searching
 8. The model is mirrored: each participant has their own copy of `Dialog` (linked by `partner_dialog_id`) and their own copy of every `Message`. Sending writes both copies of the message and `updated_at` of both dialogs; the second copy of the dialog may not exist before the first send.
 9. Deletion and restoration affect **only the owner's copy**. For every change to messages or dialogs, state in the plan which copies it affects.
 10. Send only through `SendService`; create and delete messages through `MessageRepository`, otherwise the index will diverge from the DB (there are no observers).
-11. There are no Policies/gates, `authorize()` is always `true`. The plan must name the place of the manual `owner_id` check and the response code for a foreign object: both 403 and 404 occur in the project.
+11. There are no Policies/gates, `authorize()` is always `true`. The plan must name the place of the manual `owner_id` check; a foreign object gets 404, the same as a missing one (`data.foreign-is-404`). Some existing endpoints answer 403: changing them is a separate task.
 12. Another user's profile is returned through `new Visibility($user)->getUser()`; the method changes the model in memory, and it must not be saved after that.
 13. The schema is changed by a new migration; `init.php` is not edited. `UNIQUE(owner_id, partner_id)` in `dialogs` also applies to soft-deleted rows: a deleted dialog is restored.
 
@@ -114,7 +115,7 @@ Migration → Model → RepositoryInterface + Repository (+ bind) → Dto → Se
 - Elasticsearch / queues / events: <changes or "none">
 
 ## Tests
-<scenarios for tests/Feature/Api and tests/Unit>
+<branches to check and where: tests/Feature/Api or tests/Unit; one branch — one case>
 
 ## After implementation
 <make openapi, make test-db-install, restart queue reverb, docker-compose.yml edit — which of these are needed>

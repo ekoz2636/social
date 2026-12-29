@@ -1,0 +1,56 @@
+# Which tests to write and how. How to read: .claude/rules/README.md
+# Mandatory for an endpoint, never deleted as redundant: success, 401 for a guest, another
+# user's object, 404, 422, deleted profile - each where the endpoint can answer that way.
+rules:
+  - id: tests.one-branch-one-case
+    severity: block
+    ask: "Which branch (file:line) does the case check, and is it already checked by another one?"
+    rule: One branch is one case. A service or repository branch is checked through one endpoint, the other endpoints do not repeat it.
+    except: The mandatory set of every endpoint; the regression test of a bug.
+
+  - id: tests.merge-similar
+    severity: block
+    ask: "Do several cases differ only in the input?"
+    rule: Merge them into one test with a DataProvider. An if in the body of the test means two different tests were merged.
+
+  - id: tests.no-trivial
+    severity: block
+    ask: "Will the case catch a real bug?"
+    rule: No tests for getters, constants, DTO, the fact of a subscription, framework settings, or a fake that returns what the test gave it.
+
+  - id: tests.realistic
+    severity: block
+    ask: "Which real request or command leads to the state from the setup?"
+    rule: If there is none, delete the case. Rare but possible cases are kept for access, data loss and races.
+
+  - id: tests.likely-input-covered
+    severity: block
+    ask: "Is there a likely input or an access check without a case?"
+    rule: Add it. Access and writes to the database come first.
+
+  - id: tests.strict-assert
+    severity: warn
+    ask: "Will the test fail if the checked line is broken?"
+    rule: Check the values in the response and in the database, not just the status, presence or count.
+
+  - id: tests.one-act
+    severity: warn
+    ask: "Does the test call the checked code once?"
+    rule: Several steps with checks in between are several tests.
+    except: A scenario whose point is the sequence - a repeated request, delete and restore.
+
+  - id: tests.no-random-in-assert
+    severity: warn
+    ask: "Does the result depend on a random value?"
+    rule: A value that affects the result is a literal, including factory defaults like deleted_at and visibility_mode.
+    except: Unique emails and file names.
+
+  - id: tests.no-log-assert
+    severity: warn
+    ask: "Does the test check that something was written to the log?"
+    rule: Check the behaviour or the row in the database.
+
+  - id: tests.unit-path
+    severity: warn
+    ask: "Does the path of a unit test repeat the path of the class in app/?"
+    rule: Applies only to tests/Unit; endpoint tests go to tests/Feature/Api.

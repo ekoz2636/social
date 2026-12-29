@@ -211,6 +211,7 @@ For each phase in the order of the `needs` DAG:
 1. **TaskUpdate** task → `in_progress`
 2. Check `condition:` (Condition Resolution). If false → TaskUpdate → completed (skipped), next.
 3. **Find the agents** — `agents{}` whose `phases` contains the current phase. If several agents share one phase, run them in parallel (`||` notation).
+   The agent file is `.claude/agents/{agent}.md`; if the agent has `file:`, it is `.claude/agents/{file}.md` (`red-team-plan` and `red-team-tests` are one agent in two modes). This also applies to team mode.
 4. If `agent: lead` — execute the phase inline (without Agent()), go to step 7.
 5. **Run Agent():**
    ```
@@ -279,7 +280,7 @@ Agents finish on their own when the task is done — no shutdown or team deletio
 ## Protocol: Gate
 
 ### gate: review
-1. Read `{phase.artifact}`
+1. Read `{phase.artifact}`; if it is a list, read and show all of them. Ask the user the questions from the `## Questions` section, if there is one
 2. Show the contents to the user
 3. ```
    AskUserQuestion:
@@ -313,7 +314,7 @@ No stop. Continue.
 
 ## Protocol: On Block (Sequential)
 
-Applies when the reviewer returns verdict BLOCK.
+Applies when the reviewer returns verdict BLOCK. For the RED_TEAM phases the reviewer is `red-team`, and `on_block.target` is the author of the plan or of the tests.
 
 1. Read the reviewer's output artifact
 2. Find `## Verdict: PASS|PASS WITH WARNINGS|BLOCK` (+ the list of findings)
