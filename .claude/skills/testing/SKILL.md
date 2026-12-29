@@ -94,7 +94,7 @@ class DialogTest extends TestCase
 ### Data
 
 - `RefreshDatabase` and `DatabaseTransactions` are not used: the test deletes its own rows with `forceDelete()` in `tearDown()`, in the order messages → dialogs → users. Anything created inside a method is deleted in `finally`.
-- The database is the real PostgreSQL `social_test`, the index is the real Elasticsearch `messages_test`. Do not bypass the safeguard in `tests/TestCase.php`.
+- The database is the real PostgreSQL `social_test`, the index is the real Elasticsearch `messages_test`, the bucket is `social-avatars-test` (files are faked by `Storage::fake`, except in the tests of the storage itself). Do not bypass the safeguard in `tests/TestCase.php`.
 - In factories, set `'deleted_at' => null` explicitly (otherwise 10% of User and Dialog and 20% of Message are randomly deleted), and `visibility_mode` if the result depends on it.
 - `DialogFactory` requires two users in the database; `MessageFactory` requires an explicit `dialog_id`; `UserFactory::withAvatar()` accesses the network — do not use it.
 - A complete dialog pair is two rows with mutual `partner_dialog_id`.
@@ -117,7 +117,7 @@ Success, 401 for a guest, another user's object (403 or 404 — according to the
 
 ```
 tests/
-  TestCase.php        database and index safeguard, Storage::fake
+  TestCase.php        database, index and bucket safeguard, Storage::fake
   Feature/Api/        endpoint tests — put new ones here
   Feature/            an older layer, MessageIndex, artisan commands
   Unit/               pure logic following the app/ structure, no database access

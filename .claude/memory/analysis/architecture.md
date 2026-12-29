@@ -163,7 +163,7 @@ There are no custom listeners, `schedule()` is empty, `routes/console.php` is em
 
 ### Files
 
-Avatars go through `Storage` on the default disk (`FILESYSTEM_DRIVER=public`), paths come only from `Helpers\User\Avatar`; writing and deletion are in `UserRepository`.
+Avatars go through `Storage` on the default disk (`FILESYSTEM_DRIVER=s3`, SeaweedFS), paths come only from `Helpers\User\Avatar`; writing and deletion are in `UserRepository`.
 
 ## 7. Cross-cutting concerns
 
@@ -240,10 +240,10 @@ Rules derived from the code:
 - The current user is obtained in different ways: as a parameter (`SendService`) and from `Auth::user()` (`DeleteService`, `MessageRepository`, `User::isCurrent()`). The latter ties the code to the HTTP context: in a job or command there will be no user.
 - `MessageSent` looks for the "last message" of the mirror dialog instead of receiving a specific one: with simultaneous sends to one dialog, two events may carry the same message.
 - `MessageRepository::searchInDialog()`: the parameter is named `$sort` in the interface and `$sortCode` in the implementation; the order applies to the id selection, but the final query is always `orderByDesc('created_at')`.
-- `ProfileController::editSave`: the avatar file is deleted and saved inside `DB::transaction`; a DB rollback will not bring the files back.
+- `ProfileController::editSave`: the new avatar is uploaded inside `DB::transaction`, the old one is deleted after the commit; after a rollback the new file stays in the bucket.
 - `RegisterRequest`: the PHPDoc describes `$day_of_birth`, `$month_of_birth`, `$year_of_birth`, while the request fields are `dayOfBirth`, `monthOfBirth`, `yearOfBirth`.
 - `/broadcasting/auth` does not go through `DenyDeleted`: `Broadcast::routes()` is called without parameters, `DialogChannel` does not check for a deleted profile.
-- `AbstractResource::errorResponse()` is not called anywhere. `Utils\Randomize`, `Utils\Faker` and `Avatar::getAvatarPublicPath()` are in `app/`, but only factories and seeders need them.
+- `AbstractResource::errorResponse()` is not called anywhere. `Utils\Randomize` and `Utils\Faker` are in `app/`, but only factories and seeders need them.
 - `config/services.php` and part of `config/{queue,logging,cache}.php` are unused Laravel stubs (Stripe, SQS, Mailgun, Slack).
 
 ## 10. Documentation and code

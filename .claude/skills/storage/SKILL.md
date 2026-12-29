@@ -11,7 +11,7 @@ user-invocable: false
 - Type: PostgreSQL 19
 - ORM/Driver: Eloquent (`pdo_pgsql`)
 - Config: `config/database.php`
-- Environments: working (database from `.env`, index `messages`, queue `rabbitmq`), PHPUnit (`social_test`, `messages_test`, `sync`), e2e (`social_e2e`, `messages_e2e`, Redis 10–12, `sync`)
+- Environments: working (database from `.env`, index `messages`, queue `rabbitmq`), PHPUnit (`social_test`, `messages_test`, bucket `social-avatars-test`, `sync`), e2e (`social_e2e`, `messages_e2e`, bucket `social-avatars-e2e`, Redis 10–12, `sync`)
 
 ## Tables
 
@@ -144,11 +144,17 @@ If RabbitMQ does not answer within 3 seconds (`channel_rpc_timeout`), the worker
 
 ## Files
 
-Avatars — `Storage` (default disk), `images/avatars/*`; `users.avatar` holds a URL. Paths — `Helpers\User\Avatar`, writing and deletion — `UserRepository`. There is no object storage.
+Avatars — SeaweedFS through the S3 API: disk `s3` (`FILESYSTEM_DRIVER=s3`), bucket `social-avatars`, keys `AWS_*`. nginx proxies `/storage/images/avatars/*` to the bucket. Moving to AWS — `docs/aws-s3.md`.
+
+- `users.avatar` holds the path `images/avatars/<name>` or a built-in URL `/images/…`. For output — only `Avatar::getUrl()`; only `Avatar::isUploaded()` values are deleted.
+- Writing — `UserRepository::save()`: upload, save the row, delete the old file in `DB::afterCommit`. After a rollback the new file stays in the bucket: harmless, unlike a lost avatar.
+- The disk does not throw: `storeAs()`, `putFileAs()` and `delete()` return `false`, the reason goes to the log. Check the result of a write.
+- Buckets and the anonymous read policy — `s3-init` (`deploy/docker/s3/init.sh`). The app key cannot create buckets or change the policy.
+- `avatars:upload` copies the used avatars from the disk `public` to the bucket, safe to repeat.
 
 ## Factories and seeders
 
-- `UserFactory`: `deleted_at` in 10%, random `visibility_mode`; `withAvatar()` accesses the network.
+- `UserFactory`: `deleted_at` in 10%, random `visibility_mode`; `withAvatar()` accesses the network and writes to the default disk.
 - `DialogFactory`: needs two users; `deleted_at` in 10%.
 - `MessageFactory`: `dialog_id` is required; `deleted_at` in 20%.
 - `DatabaseSeeder` (50 users, needs the network) does not fill the index; `E2eSeeder` — fixed data, duplicated in the frontend.

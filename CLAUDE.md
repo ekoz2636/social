@@ -53,7 +53,7 @@ Details — `.claude/skills/code-style/SKILL.md`.
 - After changing a route, FormRequest, Resource or migration — `make openapi`; `docs/openapi.json` is not edited by hand and is committed together with the code (CI verifies it).
 - Applied migrations are not edited — only a new file; after it — `make test-db-install`.
 - Add a new queue to `--queue` of the `queue` service in `docker-compose.yml`, otherwise nothing reads it.
-- Tests run on real PostgreSQL (`social_test`) and Elasticsearch (`messages_test`), without `RefreshDatabase` and mocks (only `BrokerQueueTest` mocks the RabbitMQ driver classes): a test deletes its own rows in `tearDown()`. Do not bypass the safeguard in `tests/TestCase.php`.
+- Tests run on real PostgreSQL (`social_test`), Elasticsearch (`messages_test`) and S3 bucket (`social-avatars-test`), without `RefreshDatabase` and mocks (only `BrokerQueueTest` mocks the RabbitMQ driver classes): a test deletes its own rows in `tearDown()`. Do not bypass the safeguard in `tests/TestCase.php`.
 
 ## Commands
 

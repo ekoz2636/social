@@ -11,7 +11,7 @@ Marks: "assumption" — a conclusion not confirmed by the code; "framework" — 
 | Redis (predis) | cache and throttle counters (DB 1), sessions (DB 2) | `config/{database,cache,session}.php` |
 | RabbitMQ | queues `default`, `messageAddToIndex`, `messagesDeleteFromIndex` | `config/queue.php`, `app/Jobs/` |
 | Elasticsearch 9.6 | search over message text, stores only an indexed copy | `app/Services/Elasticsearch/MessageIndex.php`, `config/elasticsearch.php` |
-| Files (`Storage`) | avatars `images/avatars/*`; `users.avatar` holds a URL | `app/Repositories/User/UserRepository.php`, `app/Helpers/User/Avatar.php` |
+| S3 (SeaweedFS), disk `s3` | avatars `images/avatars/*`; `users.avatar` holds a path, the URL is built by `Avatar::getUrl()` | `app/Repositories/User/UserRepository.php`, `app/Helpers/User/Avatar.php` |
 
 Environments (their data does not overlap):
 
@@ -147,7 +147,7 @@ The only protection is an explicit `with([...])` in the repositories. `Model::pr
 
 | File | What it creates | Pitfalls |
 |---|---|---|
-| `UserFactory` | a user, password `000000`, random `visibility_mode` 0–2 | `deleted_at` is filled with a 10% probability; the `withAvatar()` state downloads a picture (needs network and the avatars directory) |
+| `UserFactory` | a user, password `000000`, random `visibility_mode` 0–2 | `deleted_at` is filled with a 10% probability; the `withAvatar()` state downloads a picture (needs network) and puts it into `Storage` |
 | `DialogFactory` | a dialog of two random existing users, `partner_dialog_id = null` | throws an exception if there are fewer than two users; `deleted_at` in 10% of cases; may violate UNIQUE(owner, partner) if the pair is not specified |
 | `MessageFactory` | a message | **no `dialog_id`** — it must be passed; owner and partner are by default the same first user; `deleted_at` in 20% of cases |
 

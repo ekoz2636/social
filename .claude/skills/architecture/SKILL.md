@@ -12,7 +12,7 @@ user-invocable: false
 - Framework: Laravel 13 (old-style skeleton)
 - Database: PostgreSQL 19, Eloquent
 - Cache and sessions: Redis
-- Queues: RabbitMQ; realtime: Laravel Reverb; search: Elasticsearch; logs: ELK
+- Queues: RabbitMQ; realtime: Laravel Reverb; search: Elasticsearch; avatar files: SeaweedFS (S3 API); logs: ELK
 
 JSON API only: `/api/*`, `/broadcasting/auth`, Scramble `/docs/api`. There is no Blade and no `routes/web.php`; the SPA is a separate repository, `../social-frontend`, and the boundary is `docs/openapi.json`.
 
@@ -40,7 +40,7 @@ app/
   Jobs                    MessageAddToIndex, MessagesDeleteFromIndex
   Events, Broadcasting    MessageSent, DialogChannel
   Rules                   MatchCurrentPassword, NotMatchCurrentPassword
-  Console/Commands        Elasticsearch/CreateIndex, E2e/Reset, QueueMessages/{Publish,Requeue}
+  Console/Commands        Avatars/Upload, Elasticsearch/CreateIndex, E2e/Reset, QueueMessages/{Publish,Requeue}
   Utils                   Email, Randomize, Logstash/Logger, Faker
   Traits                  TimestampsFormat
   Providers
@@ -69,7 +69,7 @@ nginx → public/index.php → Http\Kernel
 
 ### Where the logic lives
 - **Services** — scenarios spanning several entities; one public method named with a verb, no interface. `SendService::send(int $userId, int $dialogId, string $text): Message` checks the owner, creates the mirror dialog if it is missing, writes two copies of the message and updates `updated_at` of both dialogs.
-- **Repositories** — queries and writes. `MessageRepository::add()/massDelete()` enqueue the indexing jobs; `UserRepository` also handles avatar files.
+- **Repositories** — queries and writes. `MessageRepository::add()/massDelete()` enqueue the indexing jobs; `UserRepository` also handles avatar files: the old one is deleted after the commit.
 - **Controllers** are thin, but they hold the transactions, enqueuing of the event, the owner check in `DialogsController`, and the application of `Visibility`.
 - **Models** — relations and small behavior: `Dialog::getChannelName()`, `User::isCurrent()`, `User::fillDefaultAttributes()`, `setEmailAttribute()`.
 - **`Visibility`** — privacy: `new Visibility($user)->getUser()` hides fields of another user's profile and **mutates the model in place** — do not save it after the call.
@@ -185,7 +185,7 @@ Where the project has two styles (constructors, direct `Model::query()` or a rep
 - `Auth::user()` in `DeleteService`, `MessageRepository`, `User::isCurrent()` — there will be no user in a job or command.
 - `MessageSent` takes the "last message" of the mirror dialog: with concurrent sends, two events may carry the same one.
 - `searchInDialog()`: the parameter is `$sort` in the interface, `$sortCode` in the implementation; the result is always `orderByDesc('created_at')`.
-- `ProfileController::editSave` changes the avatar file inside the transaction: a rollback will not restore the files.
+- `ProfileController::editSave` uploads the avatar inside the transaction: after a rollback the new file stays in the bucket.
 - `/broadcasting/auth` does not go through `DenyDeleted`, and `DialogChannel` does not check for a deleted profile.
 - `AbstractResource::errorResponse()` is unused.
 - `docs/react-migration-analysis.md` describes the state before the migration.

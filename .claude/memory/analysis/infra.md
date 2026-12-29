@@ -42,7 +42,7 @@ Details:
 - **There is no scheduler:** `schedule()` in `app/Console/Kernel.php` is empty, there is no cron/scheduler service.
 
 ### e2e stand (`app-e2e`)
-Uses `.env` but overrides `APP_ENV`, `APP_URL`, `DB_CONNECTION`, `DB_DATABASE`, `ELASTICSEARCH_MESSAGES_INDEX`, `CACHE_DRIVER`, `SESSION_*`, `REDIS_*DB`, `QUEUE_CONNECTION`. Result: DB `social_e2e`, index `messages_e2e`, Redis databases 10–12, queue `sync` (no worker needed). Shared with the working environment: the db/redis/ES servers, Reverb and the avatars directory. Playwright scenarios are in `../social-frontend`.
+Uses `.env` but overrides `APP_ENV`, `APP_URL`, `DB_CONNECTION`, `DB_DATABASE`, `ELASTICSEARCH_MESSAGES_INDEX`, `CACHE_DRIVER`, `SESSION_*`, `REDIS_*DB`, `QUEUE_CONNECTION`. Result: DB `social_e2e`, index `messages_e2e`, Redis databases 10–12, queue `sync` (no worker needed). Shared with the working environment: the db/redis/ES servers, Reverb and the S3 storage (own bucket `social-avatars-e2e`). Playwright scenarios are in `../social-frontend`.
 
 ### PHP image (`deploy/docker/app`)
 - `php:8.5-fpm-trixie`; extensions pdo_pgsql, zip, calendar, sockets, pcntl, gd, redis, xdebug, amqp; Composer 2; `WORKDIR /social`. There is no Node in the image.
@@ -86,8 +86,6 @@ Change data or the environment (run deliberately):
 | `env-install` | `key:generate --force` (changes `APP_KEY` in `.env`), recreates `app`, restarts `web` | app, web |
 | `compose-up` | `up -d --build --remove-orphans` | all except e2e |
 | `kibana-data-view` | POST to the Kibana API: data view `logstash` ("Logs", `logstash-*`), `override: true`, 30 retries 5 s apart | kibana |
-| `storage-link` | `php artisan storage:link` | app |
-| `create-avatars-dir` | `mkdir -p storage/app/public/images/avatars` | app |
 | `storage-permissions` | `chmod -R a+rwX storage bootstrap/cache` | app |
 | `env-file` | copies `.env.example` to `.env` if it does not exist | host |
 | `spa-dist-dir` | creates the SPA build directory | host |
@@ -208,14 +206,14 @@ Laravel → channel `logstash` (`config/logging.php`) → `App\Utils\Logstash\Lo
 ## 8. Installation from scratch
 
 1. Clone `social` and `social-frontend` into the same parent directory.
-2. `make project-install`: `env-file` → `spa-dist-dir` → `compose-up` → `composer-install` → `env-install` → `storage-link` → `create-avatars-dir` → `db-install` → `storage-permissions` → `kibana-data-view`.
+2. `make project-install`: `env-file` → `spa-dist-dir` → `compose-up` → `composer-install` → `env-install` → `db-install` → `storage-permissions` → `kibana-data-view`.
 3. Add `127.0.0.1 social.local` to `/etc/hosts` of the host.
 4. In `social-frontend`: `make install`, `make build`.
 5. Open `https://social.local`.
 6. Separately for tests: `make test-db-install`, then `make test`. This is not part of `project-install`.
 
 Specifics:
-- `db:seed` creates 50 users with avatars from the internet (`UserFactory::withAvatar()`, provider `PicsumImage`): network access and an existing avatars directory are needed.
+- `db:seed` creates 50 users with avatars from the internet (`UserFactory::withAvatar()`, provider `PicsumImage`): network access is needed.
 - `queue` and `reverb` start in `compose-up`, before `vendor/` appears, and restart in a loop until `composer-install` finishes (assumption).
 - After generating the key, `env-install` recreates only `app`; `queue` and `reverb` keep the `APP_KEY` from the template until `docker-compose up -d queue reverb` after installation.
 
@@ -232,7 +230,7 @@ Specifics:
 | Mail | `MAIL_DRIVER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` |
 | Broadcast | `BROADCAST_CONNECTION`, `REVERB_APP_ID`, `REVERB_APP_KEY` (public, equal to the frontend's `VITE_REVERB_APP_KEY`), `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` |
 | Search | `ELASTICSEARCH_HOST` |
-| Files | `FILESYSTEM_DRIVER` |
+| Files | `FILESYSTEM_DRIVER`, `AWS_*`, `S3_ADMIN_*` |
 | Debugging | `DOCKER_XDEBUG_REMOTE_HOST` (passed to `app` as `XDEBUG_REMOTE_HOST`) |
 
 Used but missing from `.env.example` (they have default values): `ELASTICSEARCH_MESSAGES_INDEX`, `REDIS_DB`, `REDIS_CACHE_DB`, `REDIS_SESSION_DB`, `SPA_DIST` (compose and Makefile).
