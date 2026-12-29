@@ -184,7 +184,7 @@ dispatch(new MessageAddToIndex($message)
 
 **Migrations.** Named classes (`Init`, `CreateFailedJobsTable`), with `up(): void` / `down(): void`.
 
-**Tests.** Extend `Tests\TestCase`, which checks that the DB is `social_test` and the index is `messages_test`, and calls `Storage::fake()`. `RefreshDatabase`/`DatabaseTransactions` are not used: records are created with factories in `setUp()` and deleted with `forceDelete()` in `tearDown()`. Data providers — `#[DataProvider('...')]`. There are no Mockery mocks; `Event::fake()`, `UploadedFile::fake()` occur.
+**Tests.** Extend `Tests\TestCase`, which checks that the DB is `social_test`, the index is `messages_test` and the bucket is `social-avatars-test`, and calls `Storage::fake()`. `RefreshDatabase`/`DatabaseTransactions` are not used: records are created with factories in `setUp()` and deleted with `forceDelete()` in `tearDown()`. Data providers — `#[DataProvider('...')]`. There are no Mockery mocks; `Event::fake()`, `UploadedFile::fake()` occur.
 
 ## Formatting
 

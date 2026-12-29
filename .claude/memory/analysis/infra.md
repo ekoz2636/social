@@ -19,11 +19,13 @@ There is one Compose file. The e2e stand is not a separate file but the `e2e` pr
 | Service | Container | Image / build | Ports host:container | depends_on | Restart |
 |---|---|---|---|---|---|
 | `web` | `social-nginx` | `nginx:stable` | 8081:80, 443:443 | app | always |
-| `app` | `social-app` | build `deploy/docker/app`, tag `php-fpm` | 8082:8080 | db (healthy), redis (started) | always |
-| `app-e2e` | `social-app-e2e` | `php-fpm`, profile `e2e` | — | db (healthy), redis, elasticsearch (started) | no |
+| `app` | `social-app` | build `deploy/docker/app`, tag `php-fpm` | 8082:8080 | db (healthy), redis (started), s3-init (completed) | always |
+| `app-e2e` | `social-app-e2e` | `php-fpm`, profile `e2e` | — | db (healthy), redis, elasticsearch (started), s3-init (completed) | no |
 | `queue` | `social-queue` | `php-fpm` | — | app, rabbitmq, elasticsearch | always |
 | `reverb` | `social-reverb` | `php-fpm` | — (only through nginx) | app | always |
 | `db` | `social-postgres` | `postgres:19` | 5433:5432 | — | always |
+| `s3` | `social-s3` | `chrislusf/seaweedfs:4.59` | 127.0.0.1:8333 | — | always |
+| `s3-init` | — | `amazon/aws-cli:2.44.9`, creates the buckets and exits | — | s3 (healthy) | no |
 | `redis` | `social-redis` | `redis:latest`, `--appendonly yes` | 6379 | — | always |
 | `rabbitmq` | `social-rabbitmq` | `rabbitmq:management` | 5672, 15672 (UI) | — | always |
 | `elasticsearch` | `social-elasticsearch` | build, ES 9.6.0 | 127.0.0.1: 9200, 9300 | — | always |
@@ -31,11 +33,11 @@ There is one Compose file. The e2e stand is not a separate file but the `e2e` pr
 | `kibana` | `social-kibana` | build, Kibana 9.6.0 | 127.0.0.1:5601 | elasticsearch | always |
 
 Details:
-- Only `db` has a **healthcheck** (`pg_isready`, 5s × 20). Elasticsearch, RabbitMQ and the other dependencies are awaited only until the container starts, not until it is ready.
+- Only `db` (`pg_isready`, 5s × 20) and `s3` (`/healthz`, 2s × 30) have a **healthcheck**. Elasticsearch, RabbitMQ and the other dependencies are awaited only until the container starts, not until it is ready.
 - **Commands:** `queue` — `php artisan queue:work --queue=default,messageAddToIndex,messagesDeleteFromIndex --tries=3`; `reverb` — `php artisan reverb:start --host=0.0.0.0 --port=8080`. A job in a new queue requires adding the queue name to `--queue`, otherwise nobody will process it.
 - **The `php-fpm` image** is built only by `app`; the other PHP services take the ready tag. After editing the Dockerfile: `docker-compose build app`, then recreate `app queue reverb` (and `app-e2e`).
 - **Volumes of PHP services:** `.:/social` and `deploy/docker/app/php.ini`. Code is visible immediately, no rebuild is needed.
-- **Named volumes:** `postgres_data` (`/var/lib/postgresql`), `elasticsearch`. `redis` and `rabbitmq` have no named volumes: recreating `rabbitmq` loses the jobs in the queue.
+- **Named volumes:** `postgres_data` (`/var/lib/postgresql`), `s3_data` (`/data`), `elasticsearch`. `redis` and `rabbitmq` have no named volumes: recreating `rabbitmq` loses the jobs in the queue.
 - **Volumes of `web`:** `.:/social`, `${SPA_DIST:-../social-frontend/dist}:/spa:ro`, `nginx.conf`, `site.conf`, `snippets/`, `hosts`.
 - There is one **network**: `local`, subnet 10.213.77.0/24. The full name is `social_local` (depends on the directory name); `../social-frontend/docker-compose.yml` connects to it as external. nginx aliases: `social.local`, `e2e.social.local`.
 - **Memory:** ES — heap 512m, Logstash — 256m.
@@ -180,7 +182,8 @@ Routing (`snippets/spa.conf`):
 |---|---|
 | `/api…`, `/broadcasting…`, `/docs/api`, `/docs/api.json` | Laravel, `/social/public/index.php` |
 | `/app/` | Reverb (WebSocket), `reverb:8080` |
-| `/storage/`, `/images/` | files from `/social/public`, cache 30 days and 1 day |
+| `/storage/images/avatars/` | the S3 bucket, GET and HEAD only |
+| `/images/` | files from `/social/public`, cache 1 day |
 | `/assets/` | SPA build, `immutable` for a year |
 | `/profile/view`, `/dialog` | 301 to the new addresses |
 | everything else | `/spa` → `index.html` (`no-cache`) |

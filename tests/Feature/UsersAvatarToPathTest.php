@@ -52,11 +52,11 @@ class UsersAvatarToPathTest extends TestCase
         $migration->up();
         $this->assertAvatars(0);
 
-        $migration->up();
-        $this->assertAvatars(0);
-
         $migration->down();
         $this->assertAvatars(1);
+
+        $migration->up();
+        $this->assertAvatars(0);
     }
 
     private function assertAvatars(int $step): void

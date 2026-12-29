@@ -24,7 +24,7 @@ Testsuites in `phpunit.xml`: `Unit` → `tests/Unit`, `Feature` → `tests/Featu
 | `tests/Feature/Api/DialogTest.php` | 6 | `GET /api/dialogs/{id}`, channel name, the `MessageSent` event |
 | `tests/Feature/Api/ProfileTest.php` | 8 | `GET /api/profiles/{id}`, visibility, delete/restore |
 | `tests/Feature/Api/ProfileValidationTest.php` | 5 | dates, SVG avatar, email, `visibilityMode` |
-| `tests/Feature/ProfileTest.php` | 15 | `profile/edit/save`, `settings/save`, `change-password`, avatar |
+| `tests/Feature/ProfileTest.php` | 19 | `profile/edit/save`, `settings/save`, `change-password`, avatar |
 | `tests/Feature/DialogsTest.php` | 5 | `dialogs/chunk`, `delete`, `restore` |
 | `tests/Feature/MessagesTest.php` | 12 | `messages/search`, `chunk`, `send`, `delete` |
 | `tests/Feature/MessageIndexTest.php` | 4 | the `MessageIndex` service on real Elasticsearch |

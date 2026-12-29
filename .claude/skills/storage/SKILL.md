@@ -71,7 +71,7 @@ user-invocable: false
   - Roll back the working database: `docker-compose exec -T -e XDEBUG_MODE=off app php artisan migrate:rollback` — only with the user's consent
   - Status: `docker-compose exec -T -e XDEBUG_MODE=off app php artisan migrate:status`
 - Applied migrations are not edited: the edit will not reach existing databases. (There is a precedent — indexes were added to `init.php`; old databases may not have them.)
-- The project has no `Schema::table` migrations or data migrations yet — there is no example to follow.
+- A data migration example is `2026_12_29_180000_users_avatar_to_path.php`. There are no `Schema::table` migrations yet.
 
 ## Column types
 
