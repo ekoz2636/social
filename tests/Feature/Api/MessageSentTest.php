@@ -7,9 +7,12 @@ namespace Tests\Feature\Api;
 use App\Events\MessageSent;
 use App\Models\Dialog;
 use App\Models\Message;
+use App\Models\QueueMessage;
 use App\Models\User;
-use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Broadcasting\BroadcastEvent;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -45,7 +48,7 @@ class MessageSentTest extends TestCase
         $this->dialog->partner_dialog_id = $this->partnerDialog->id;
         $this->dialog->save();
 
-        Event::fake([MessageSent::class]);
+        Queue::fake([BroadcastEvent::class]);
         $this->actingAs($this->user);
     }
 
@@ -56,16 +59,24 @@ class MessageSentTest extends TestCase
         Dialog::withTrashed()->whereIn('owner_id', $userIds)->forceDelete();
         $this->user->forceDelete();
         $this->partner->forceDelete();
+        QueueMessage::query()->delete();
 
         parent::tearDown();
     }
 
     public function testEventCarriesTheSentMessageWhenNewerOneExists(): void
     {
-        // another request puts its message into the partner dialog right after this one has committed
+        // a newer message appears in the partner dialog after both copies are written and before the event is built.
+        // The same connection: another one would wait for the locked dialogs
         $newer = null;
-        Event::listen(TransactionCommitted::class, function () use (&$newer): void {
-            $newer ??= Message::factory()->create([
+        $inserts = 0;
+        Event::listen(QueryExecuted::class, function (QueryExecuted $query) use (&$newer, &$inserts): void {
+            // the insert of the newer message is the third one, so it does not create another
+            if (!\str_starts_with($query->sql, 'insert into "messages"') || ++$inserts !== 2) {
+                return;
+            }
+
+            $newer = Message::factory()->create([
                 'dialog_id' => $this->partnerDialog->id,
                 'owner_id' => $this->partner->id,
                 'partner_id' => $this->user->id,
@@ -115,8 +126,10 @@ class MessageSentTest extends TestCase
     private function sentEvent(): MessageSent
     {
         $events = [];
-        Event::assertDispatched(MessageSent::class, function (MessageSent $event) use (&$events): bool {
-            $events[] = $event;
+        Queue::assertPushed(BroadcastEvent::class, function (BroadcastEvent $job, ?string $queue) use (&$events): bool {
+            $this->assertSame('default', $queue);
+            $this->assertInstanceOf(MessageSent::class, $job->event);
+            $events[] = $job->event;
 
             return true;
         });

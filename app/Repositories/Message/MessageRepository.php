@@ -10,6 +10,7 @@ use App\Jobs\MessagesDeleteFromIndex;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\Elasticsearch\MessageIndex;
+use App\Services\QueueMessage\EnqueueService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,7 +22,10 @@ class MessageRepository implements MessageRepositoryInterface
 {
     private const CHUNK_SIZE = 20;
 
-    public function __construct(private readonly MessageIndex $messageIndex) {}
+    public function __construct(
+        private readonly MessageIndex $messageIndex,
+        private readonly EnqueueService $enqueueService,
+    ) {}
 
     /**
      * @return Collection<int, Message>
@@ -98,10 +102,7 @@ class MessageRepository implements MessageRepositoryInterface
             ->whereNull('deleted_at')
             ->update(['deleted_at' => $now]);
 
-        dispatch(new MessagesDeleteFromIndex($ids)
-            ->onQueue('messagesDeleteFromIndex')
-            ->afterCommit()
-        );
+        $this->enqueueService->enqueue(new MessagesDeleteFromIndex($ids), 'messagesDeleteFromIndex');
     }
 
     public function add(AddMessageDialogDto $addMessageDialogDto, string $text, bool $type): Message
@@ -120,10 +121,7 @@ class MessageRepository implements MessageRepositoryInterface
         ]);
         $message->save();
 
-        dispatch(new MessageAddToIndex($message)
-            ->onQueue('messageAddToIndex')
-            ->afterCommit()
-        );
+        $this->enqueueService->enqueue(new MessageAddToIndex($message), 'messageAddToIndex');
 
         return $message;
     }

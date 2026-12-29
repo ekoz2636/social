@@ -6,6 +6,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\Dialog;
 use App\Models\Message;
+use App\Models\QueueMessage;
 use App\Models\User;
 use App\Services\Elasticsearch\MessageIndex;
 use Tests\TestCase;
@@ -62,6 +63,7 @@ class MessageDeleteTest extends TestCase
         Dialog::withTrashed()->whereIn('owner_id', $userIds)->forceDelete();
         $this->user->forceDelete();
         $this->partner->forceDelete();
+        QueueMessage::query()->delete();
 
         parent::tearDown();
     }

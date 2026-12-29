@@ -81,6 +81,9 @@ return [
                 ],
             ],
             'options' => [
+                // seconds; without it a hung broker blocks the process forever. Must not exceed the read timeout (3 by default).
+                // After a timeout the worker exits, see AppServiceProvider::boot()
+                'channel_rpc_timeout' => 3.0,
                 'ssl_options' => [
                     'cafile' => env('RABBITMQ_SSL_CAFILE', null),
                     'local_cert' => env('RABBITMQ_SSL_LOCALCERT', null),
@@ -95,6 +98,31 @@ return [
 
             'worker' => env('RABBITMQ_WORKER', 'default'),
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Queue Messages
+    |--------------------------------------------------------------------------
+    |
+    | Messages are written to the table "queue_messages" together with the data
+    | and are published after the commit. These options configure how messages
+    | the broker has not accepted are published again, see "Services/QueueMessage".
+    |
+    */
+
+    'messages' => [
+        'max_attempts' => 5,
+        // minutes after the first, second and following attempts; the last pause is repeated if there are not enough of them
+        'pauses' => [1, 2, 5, 30],
+        // minutes after which an interrupted attempt is repeated
+        'lease' => 5,
+        // seconds to wait until the broker confirms a message
+        'confirm_timeout' => 3.0,
+        // messages per run of the command
+        'batch' => 1000,
+        // finished messages are deleted after this number of days
+        'keep_days' => 30,
     ],
 
     /*

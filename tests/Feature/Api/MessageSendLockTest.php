@@ -7,11 +7,13 @@ namespace Tests\Feature\Api;
 use App\Events\MessageSent;
 use App\Models\Dialog;
 use App\Models\Message;
+use App\Models\QueueMessage;
 use App\Models\User;
+use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -50,7 +52,7 @@ class MessageSendLockTest extends TestCase
         config(['database.connections.' . self::SECOND_CONNECTION => config()->array("database.connections.{$default}")]);
         $this->second = DB::connection(self::SECOND_CONNECTION);
 
-        Event::fake([MessageSent::class]);
+        Queue::fake([BroadcastEvent::class]);
     }
 
     public function tearDown(): void
@@ -62,6 +64,7 @@ class MessageSendLockTest extends TestCase
         Dialog::withTrashed()->whereIn('owner_id', $userIds)->forceDelete();
         $this->user->forceDelete();
         $this->partner->forceDelete();
+        QueueMessage::query()->delete();
 
         parent::tearDown();
     }
@@ -156,9 +159,10 @@ class MessageSendLockTest extends TestCase
         $copy = Message::query()->where('owner_id', $this->partner->id)->sole();
         $this->assertSame($partnerDialogId, $copy->dialog_id);
         $this->assertSame('Hello', $copy->text);
-        Event::assertDispatched(
-            MessageSent::class,
-            fn(MessageSent $event): bool => $event->broadcastOn()->name === "private-dialog.{$this->dialog->id}.{$partnerDialogId}"
+        Queue::assertPushed(
+            BroadcastEvent::class,
+            fn(BroadcastEvent $job): bool => $job->event instanceof MessageSent
+                && $job->event->broadcastOn()->name === "private-dialog.{$this->dialog->id}.{$partnerDialogId}"
         );
     }
 

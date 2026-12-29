@@ -86,7 +86,7 @@ Constructors (promotion + `readonly` or explicit properties), model access (a re
 
 ### Errors
 
-- There are no custom exception classes and no `try/catch` in `app/`: exceptions reach `app/Exceptions/Handler.php`, and the response is always JSON.
+- There are no custom exception classes and no `try/catch` in `app/` (the only exception is `PublishService::publish()`, see the architecture skill): exceptions reach `app/Exceptions/Handler.php`, and the response is always JSON.
 - Refusing a client — a Symfony exception from the controller or service: `AccessDeniedHttpException`, `NotFoundHttpException`, `BadRequestHttpException`, with the message in English. Missing record — `findOrFail()`.
 - A violated invariant or an infrastructure failure — `\LogicException`, `\InvalidArgumentException`, `\RuntimeException`.
 - Job: `public int $tries = 5; public int $backoff = 5;`, `failed(\Throwable $exception)` writes `Log::error(…)`.
@@ -96,7 +96,7 @@ Constructors (promotion + `readonly` or explicit properties), model access (a re
 - `Application::configure()->withMiddleware()/withRouting()/withExceptions()`, `bootstrap/providers.php`: this is an old-style skeleton — `Http/Kernel.php`, `Console/Kernel.php`, `Exceptions/Handler.php`.
 - Policies/gates and permissions in `authorize()`: ownership is checked manually by `owner_id`.
 - Returning a model from a controller bypassing a Resource; another user's profile without `Visibility`.
-- `env()` outside `config/`; an indexing job without `->afterCommit()`.
+- `env()` outside `config/`; `dispatch()` or `event()` for RabbitMQ instead of `EnqueueService::enqueue()`.
 - Writing a message bypassing `SendService`, or to only one of the two copies.
 - Introducing enums, `readonly class` or `$casts` along the way.
 
@@ -104,12 +104,17 @@ Constructors (promotion + `readonly` or explicit properties), model access (a re
 
 Correct (`MessagesController::send`, `SearchRequest`):
 ```php
-$message = DB::transaction(fn() => $this->sendService->send($user->id, $request->getDialogId(), $request->getText()));
+$sent = DB::transaction(function () use ($user, $request): SentMessagesDto {
+    $sent = $this->sendService->send($user->id, $request->getDialogId(), $request->getText());
 
-// read after sending: SendService creates the partner dialog if it did not exist
-event(new MessageSent(Dialog::query()->findOrFail($request->getDialogId())));
+    // read after sending: SendService creates the partner dialog if it did not exist
+    $event = new MessageSent(Dialog::query()->findOrFail($request->getDialogId()), $sent->getPartnerMessage());
+    $this->enqueueService->enqueue(new BroadcastEvent($event), 'default');
 
-return new MessageResource($message)->response()->setStatusCode(JsonResponse::HTTP_CREATED);
+    return $sent;
+});
+
+return new MessageResource($sent->getMessage())->response()->setStatusCode(JsonResponse::HTTP_CREATED);
 ```
 ```php
 public function getText(): string
@@ -120,7 +125,7 @@ public function getText(): string
 
 Incorrect:
 ```php
-// no FormRequest, owner_id check or second copy; event inside the transaction; the model is exposed
+// no FormRequest, owner_id check or second copy; event bypasses queue_messages; the model is exposed
 return DB::transaction(function () use ($request) {
     $message = Message::create($request->all());
     event(new MessageSent($message->dialog));

@@ -32,6 +32,11 @@ class MessageAddToIndex implements ShouldQueue, ShouldBeUnique
 
     public function handle(MessageIndex $messageIndex): void
     {
+        // a retried job may run after the message has been deleted and removed from the index
+        if ($this->message->trashed()) {
+            return;
+        }
+
         $messageIndex->add([$this->message]);
     }
 

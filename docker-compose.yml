@@ -105,6 +105,26 @@ services:
       - elasticsearch
     restart: always
 
+  # publishes the messages RabbitMQ has not accepted at once (queue_messages);
+  # every run is a new process, no restart is needed after changes in the PHP code
+  scheduler:
+    container_name: social-scheduler
+    image: php-fpm
+    command: php artisan schedule:work
+    volumes:
+      - .:/social
+      - ./deploy/docker/app/php.ini:/usr/local/etc/php/php.ini
+    environment:
+      XDEBUG_MODE: "off"
+    env_file:
+      - .env
+    networks:
+      - local
+    depends_on:
+      - app
+      - rabbitmq
+    restart: always
+
   # WebSocket server, available through nginx only; restart it after changes in the PHP code too
   reverb:
     container_name: social-reverb

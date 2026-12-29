@@ -20,6 +20,7 @@ user-invocable: false
 | `users` | id, first_name, last_name, email UNIQUE, password, avatar, date_of_birth?, about?, visibility_mode (0 invisible, 1 private, 2 visible), deleted_at?, remember_token?, created_at, updated_at |
 | `dialogs` | id, owner_id → users, partner_id → users, partner_dialog_id? → dialogs (ON DELETE SET NULL), deleted_at?, created_at, updated_at (= time of the last message); UNIQUE(owner_id, partner_id) |
 | `messages` | id, dialog_id → dialogs, owner_id → users, partner_id → users, type (bool), text, read_at?, deleted_at?, created_at, updated_at |
+| `queue_messages` | id, queue, body (base64 of the serialized job), body_hash (sha256), status (`available`, `in_progress`, `attempted`, `success`, `failed`), attempts, available_at, last_error?, created_at, updated_at; partial UNIQUE(queue, body_hash) for the three unfinished statuses |
 | `failed_jobs` | id, uuid UNIQUE, connection, queue, payload, exception, failed_at |
 
 `created_at`/`updated_at` of the three main tables are NOT NULL **without a default**.
@@ -45,7 +46,7 @@ user-invocable: false
 
 ## Repositories and queries
 
-`app/Repositories/{Dialog,Message,User}/*Repository{,Interface}.php`, `bind` in `RepositoriesServiceProvider`. Add a new method to both the interface and the implementation. Simple selects also exist in controllers, services, the event, the channel and commands.
+`app/Repositories/{Dialog,Message,QueueMessage,User}/*Repository{,Interface}.php`, `bind` in `RepositoriesServiceProvider`. Add a new method to both the interface and the implementation. Simple selects also exist in controllers, services, the event, the channel and commands.
 
 - Start with `Model::query()` / `Model::withTrashed()`, with an explicit `select([...])` in lists. **Add a new column needed in the response to every such `select`** (`DialogRepository::chunk`: the main query, `owner`, `partner`, `latestMessage`; `MessageRepository::chunk`, `searchInDialog`).
 - The partner is always loaded including deleted ones:
@@ -113,10 +114,24 @@ user-invocable: false
 | `MessageSent` (broadcast) | `default` | the worker's `--tries=3` |
 
 ```php
-dispatch(new MessageAddToIndex($message)->onQueue('messageAddToIndex')->afterCommit());
+// EnqueueService, inside the transaction that writes the data
+$this->enqueueService->enqueue(new MessageAddToIndex($message), 'messageAddToIndex');
+$this->enqueueService->enqueue(new BroadcastEvent(new MessageSent($dialog, $partnerMessage)), 'default');
 ```
 
-The queue name and `afterCommit()` are set at the dispatch site. `failed()` writes to the log. After editing job code — `docker-compose restart queue reverb`. `rabbitmq` has no volume: recreating it loses the jobs.
+**Everything goes through `EnqueueService::enqueue()`, not `dispatch()` or `event()`:**
+- The job is written to `queue_messages` in the same transaction. After the commit `PublishService` publishes it at once, and the command `queueMessages:publish` (every minute, the `scheduler` service) repeats failed attempts: 5 in total, pauses of 1, 2, 5 and 30 minutes, then `failed` and `Log::error`. Settings — `queue.messages` in `config/queue.php`.
+- A job is `success` when RabbitMQ has confirmed it (`BrokerQueue`); on `sync` — when it has been executed. A failure does not reach the client: look at `last_error`.
+- If the broker is unavailable, only the message that ran into it loses an attempt, the rest wait for the next run.
+- A job equal to an unfinished one (same queue and body) is dropped, so do not use it for jobs like "recalculate X".
+- Delivery is at least once: a job must be safe to repeat and to run late. Create it with `new`, a dispatched `ShouldBeUnique` job has a random lock owner and is never equal to another one.
+- Renaming a job class or its properties breaks the messages that are still waiting, and `failed` ones for up to 30 days.
+- `php artisan queueMessages:requeue` returns `failed` messages. `model:prune` deletes finished ones after 30 days; until then `body` contains the text of private messages.
+- Query unfinished messages by exactly `QueueMessage::UNFINISHED`, otherwise the partial index is not used.
+
+If RabbitMQ does not answer within 3 seconds (`channel_rpc_timeout`), the worker exits as on a lost connection and docker starts it again (`AppServiceProvider::boot()`).
+
+`failed()` of a job writes to the log. After editing job code — `docker-compose restart queue reverb`. `rabbitmq` has no volume: recreating it loses the jobs.
 
 ## Elasticsearch
 
@@ -175,7 +190,7 @@ Avatars — `Storage` (default disk), `images/avatars/*`; `users.avatar` holds a
 
 - Editing an applied migration; `foreignId()->constrained()` at odds with the neighboring files.
 - Writing a message to one copy or bypassing `SendService`.
-- Accessing Elasticsearch around `MessageIndex`; a job without `->afterCommit()`.
+- Accessing Elasticsearch around `MessageIndex`; `dispatch()` or `event()` instead of `EnqueueService::enqueue()`.
 - A new queue without `--queue` in `docker-compose.yml`.
 - `latestMessage` without `latestOfMany()` already selects all messages of the dialogs on eager loading — do not repeat this technique.
 - The race on the first send (two requests create a copy of the dialog) is not handled — take it into account when changing `SendService`.
