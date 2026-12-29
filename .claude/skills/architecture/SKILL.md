@@ -168,12 +168,12 @@ A numeric `{id}` is `->where('id', '[0-9]{1,18}')`. Only GET and POST. For a rou
 
 1. Inject repositories only through the interface.
 2. The Elasticsearch client is used only inside `MessageIndex`; search returns ids, and the data is read from PostgreSQL with an `owner_id` check.
-3. Every operation on `Dialog` and `Message` checks `owner_id` manually (`authorize()` is `true` everywhere).
+3. Every operation on `Dialog` and `Message` checks `owner_id` manually (`authorize()` is `true` everywhere). In new code another user's object gives 404, the same as a missing one.
 4. Send through `SendService`, not `MessageRepository::add()` directly; delete only the owner's copy.
 5. Create and delete messages through `MessageRepository`, otherwise the index will diverge from the database.
 6. Another user's profile goes through `Visibility`; load a deleted partner explicitly (`withTrashed()` / `withoutGlobalScope(SoftDeletingScope::class)`).
 7. The controller opens the transaction; jobs and events are enqueued inside it with `EnqueueService`, not with `dispatch()` or `event()`.
-8. Repositories and `Services\Message` do not accept a `Request`.
+8. Repositories and `Services\Message` do not accept a `Request`. New methods of services and repositories accept ids, scalars and DTOs, not models.
 9. A service or repository does not depend on a controller; a repository does not depend on a FormRequest or Resource; a model does not call a service, repository or job.
 
 Where the project has two styles (constructors, direct `Model::query()` or a repository, the user as a parameter or via `Auth::user()`, the two Carbons), follow the neighboring files of the module in new code.

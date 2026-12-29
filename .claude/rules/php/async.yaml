@@ -1,0 +1,27 @@
+# Queues and logs. How to read: .claude/rules/README.md
+rules:
+  - id: async.check-before-enqueue
+    severity: block
+    ask: "Are the conditions known at the time of the request checked before enqueue()?"
+    rule: Do not enqueue a job that will decide it has nothing to do.
+    except: A job must still survive a repeated and a late run.
+
+  - id: async.job-throws
+    severity: block
+    ask: "Does a failed job throw?"
+    rule: The exception gives the retry and failed(). Do not swallow it and do not store an error as a result.
+
+  - id: log.static-message
+    severity: warn
+    ask: "Is the log text constant?"
+    rule: Variables and the text of an exception go into the context, otherwise the entries cannot be grouped in ELK.
+
+  - id: log.has-id
+    severity: warn
+    ask: "Can the row be found from this entry?"
+    rule: Put the id of the message, dialog, user or queue_messages row into the context. Never the text of messages, passwords or cookies.
+
+  - id: log.no-duplicate
+    severity: warn
+    ask: "Is the same already written by the caller or stored in queue_messages?"
+    rule: One failure gives one entry.
