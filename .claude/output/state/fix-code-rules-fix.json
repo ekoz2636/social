@@ -1,0 +1,48 @@
+{
+  "pipeline": "fix-code",
+  "task": "rules-fix",
+  "mode": "sequential",
+  "started_at": "2026-12-29",
+  "branch": "rules-fix",
+  "worktree": ".worktrees/rules-fix",
+  "phases": {
+    "1": {"name": "DIAGNOSIS", "status": "completed"},
+    "2": {"name": "RED_TEAM_PLAN", "status": "in_progress", "retries": 1},
+    "3": {"name": "FIX", "status": "pending"},
+    "4": {"name": "TESTS", "status": "pending"},
+    "5": {"name": "RED_TEAM_TESTS", "status": "pending"},
+    "6": {"name": "REVIEW", "status": "pending"}
+  },
+  "status": "in_progress",
+  "artifacts": {
+    "app_plan": "plans/rules-fix-app.md",
+    "tests_plan": "plans/rules-fix-tests.md",
+    "redteam_plan": "reviews/rules-fix-redteam-plan.md"
+  },
+  "decisions": {
+    "task": "user: analyse the whole code base and fix it by .claude/rules in a new branch rules-fix from master; clauses that excuse existing code do not apply to this task",
+    "ids": "user: services and repositories all accept ids, not models",
+    "foreign_object": "user: 404 instead of 403; a deleted profile stays 403 account_deleted",
+    "throws": "user: @throws is not forbidden",
+    "tests": "user: one branch - one case instead of at least two tests per behaviour",
+    "private_methods": "user: narrow the rule, a private method that names a step is allowed; done, commit 01d3455",
+    "messages_search": "user: keep 200 with an empty list for another user's and a missing dialog; add an except to data.foreign-is-404",
+    "schedule_tests": "user: keep testSchedule and testScheduleDoesNotDependOnTheCache; add an except to tests.no-trivial (a setting whose failure is silent and loses data or stops background work)",
+    "s3_avatars": "user: do not merge s3-avatars into master, start rules-fix without it"
+  },
+  "next": [
+    "write the answers on messages/search and the schedule tests into both plans and into the except clauses of the rules",
+    "repeat the red-team attack on both corrected plans: the previous verdict is BLOCK, the corrections are not checked yet",
+    "show the plan to the user for confirmation, no code before that",
+    "then FIX: the lead passes app/ and database/factories by the app plan, tests/ by the tests plan"
+  ],
+  "open": [
+    "../social-frontend: e2e/auth.spec.ts:76 expects Access denied for another user's dialog, and make api-sync is needed; who does it and when is not decided",
+    "rules-fix and s3-avatars will have small conflicts, see both plans"
+  ],
+  "environment": {
+    "run": "from the main tree: docker-compose exec -T -e XDEBUG_MODE=off -w /social/.worktrees/rules-fix app vendor/bin/phpunit; make checks the main tree, not this one",
+    "baseline": "215 tests, 853 assertions, OK before any fix",
+    "limits": "one test process at a time: the database and indexes are shared; the main tree stays on s3-avatars, because the working database already holds the new avatar paths"
+  }
+}
