@@ -7,9 +7,9 @@ rules:
 
   - id: code.no-single-use-abstraction
     severity: block
-    ask: "Is this class, method, trait, constant or parameter used more than once, or required by the task?"
+    ask: "Is this class, trait, public method, constant or parameter used more than once, or required by the task?"
     rule: Used once and not required by the layers of the project means it stays at the place of the call.
-    except: The layers themselves (FormRequest, Resource, service, repository, DTO) and constants that name a limit, like CHUNK_SIZE.
+    except: The layers themselves (FormRequest, Resource, service, repository, DTO), constants that name a limit, like CHUNK_SIZE, and a private method that names a separate step.
 
   - id: code.no-forced-dedup
     severity: warn
