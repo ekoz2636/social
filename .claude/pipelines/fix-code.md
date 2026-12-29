@@ -12,19 +12,29 @@ phases:
   - id: 1
     name: DIAGNOSIS
     needs: []
-    gate: review
+    gate: silent
     artifact: plans/{task-slug}.md
   - id: 2
-    name: FIX
+    name: RED_TEAM_PLAN
     needs: [1]
-    gate: silent
+    gate: review
+    artifact: ["plans/{task-slug}.md", "reviews/{task-slug}-redteam-plan.md"]
   - id: 3
-    name: TESTS
+    name: FIX
     needs: [2]
     gate: silent
   - id: 4
-    name: REVIEW
+    name: TESTS
     needs: [3]
+    gate: silent
+  - id: 5
+    name: RED_TEAM_TESTS
+    needs: [4]
+    gate: silent
+    artifact: reviews/{task-slug}-redteam-tests.md
+  - id: 6
+    name: REVIEW
+    needs: [5]
     gate: confirm
     artifact: reviews/{task-slug}-php.md
 agents:
@@ -32,20 +42,40 @@ agents:
     phases: [1]
     input: [description, memory/facts.md, memory/issues.md]
     output: plans/{task-slug}.md
-  "php-developer":
+  "red-team-plan":
+    file: "red-team"
     phases: [2]
+    after: "analyst"
+    input: [bug description, "plans/{task-slug}.md"]
+    output: reviews/{task-slug}-redteam-plan.md
+    notify: lead
+    on_block:
+      target: "analyst"
+      max_retries: 2
+  "php-developer":
+    phases: [3]
     input: ["plans/{task-slug}.md"]
     output: fixed files
     notify: "php-test-developer"
   "php-test-developer":
-    phases: [3]
+    phases: [4]
     after: "php-developer"
     input: [fixed files, bug description]
     output: regression test
-    notify: "php-reviewer"
-  "php-reviewer":
-    phases: [4]
+    notify: "red-team-tests"
+  "red-team-tests":
+    file: "red-team"
+    phases: [5]
     after: "php-test-developer"
+    input: [bug description, git diff, "plans/{task-slug}.md"]
+    output: reviews/{task-slug}-redteam-tests.md
+    notify: "php-reviewer"
+    on_block:
+      target: "php-test-developer"
+      max_retries: 2
+  "php-reviewer":
+    phases: [6]
+    after: "red-team-tests"
     input: [git diff]
     output: reviews/{task-slug}-php.md
     notify: lead
@@ -59,14 +89,24 @@ agents:
 # Phase 1: DIAGNOSIS
 Agent(name="analyst")
   → SendMessage(to="main", summary="done + diagnosis path", message="done + diagnosis path")
-Gate: review
+Gate: silent
 
-# Phase 2-4: FIX → TESTS → REVIEW
+# Phase 2: RED_TEAM_PLAN
+Agent(name="red-team-plan")  # .claude/agents/red-team.md, mode: plan
+  red-team-plan: BLOCK → SendMessage(to="analyst", summary="fix the plan", message="findings + report path")
+                    PASS → SendMessage(to="main", summary="verdict + report path", message="verdict + report path")
+  analyst: fixed → SendMessage(to="red-team-plan", summary="plan fixed", message="plan fixed")
+Gate: review (the plan, the remaining findings and the questions)
+
+# Phase 3-6: FIX → TESTS → RED_TEAM_TESTS → REVIEW
 Agent(name="php-developer")
 Agent(name="php-test-developer")
+Agent(name="red-team-tests")  # .claude/agents/red-team.md, mode: tests
 Agent(name="php-reviewer")
   php-developer → SendMessage(to="php-test-developer", summary="done", message="done")
-  php-test-developer → SendMessage(to="php-reviewer", summary="done", message="done")
+  php-test-developer → SendMessage(to="red-team-tests", summary="done", message="done")
+  red-team-tests: BLOCK → SendMessage(to="php-test-developer", summary="fix the tests", message="table + report path")
+                     PASS → SendMessage(to="php-reviewer", summary="tests checked", message="report path")
   php-reviewer: BLOCK → SendMessage(to="php-developer", summary="fix + comments", message="fix + comments")
                    PASS → SendMessage(to="main", summary="verdict", message="verdict")
 Gate: confirm
@@ -81,9 +121,19 @@ Agent(.claude/agents/analyst.md, subagent_type: "general-purpose"):
   Output: .claude/output/plans/{task-slug}.md
   Constraint: read-only
   Return: summary (cause with file and line, fix plan, path to the diagnosis)
-Gate: review
+Gate: silent
 
-# Phase 2: FIX
+# Phase 2: RED_TEAM_PLAN
+Agent(.claude/agents/red-team.md, subagent_type: "general-purpose"):
+  Mode: plan
+  Input: bug description with the user's answers, .claude/output/plans/{task-slug}.md
+  Output: .claude/output/reviews/{task-slug}-redteam-plan.md
+  Constraint: read-only
+  Return: summary (verdict, findings with rule ids, questions for the user, path to the report)
+On BLOCK: analyst fixes the plan by the findings → red-team again (at most 2 times)
+Gate: review (the diagnosis, the remaining findings and the questions)
+
+# Phase 3: FIX
 Agent(.claude/agents/php-developer.md, subagent_type: "general-purpose"):
   Input: .claude/output/plans/{task-slug}.md
   Output: fixed code files
@@ -91,7 +141,7 @@ Agent(.claude/agents/php-developer.md, subagent_type: "general-purpose"):
   Return: summary (files, essence of the fix, make lint status)
 Gate: silent
 
-# Phase 3: TESTS
+# Phase 4: TESTS
 Agent(.claude/agents/php-test-developer.md, subagent_type: "general-purpose"):
   Input: fixed files, bug description
   Output: a regression test that fails without the fix
@@ -99,7 +149,17 @@ Agent(.claude/agents/php-test-developer.md, subagent_type: "general-purpose"):
   Return: summary (test file, make check result)
 Gate: silent
 
-# Phase 4: REVIEW
+# Phase 5: RED_TEAM_TESTS
+Agent(.claude/agents/red-team.md, subagent_type: "general-purpose"):
+  Mode: tests
+  Input: bug description, git diff and new files, .claude/output/plans/{task-slug}.md
+  Output: .claude/output/reviews/{task-slug}-redteam-tests.md
+  Constraint: read-only
+  Return: summary (verdict, cases to delete, merge and add, path to the report)
+On BLOCK: php-test-developer deletes, merges and adds cases by the table and runs the tests → red-team again (at most 2 times)
+Gate: silent
+
+# Phase 6: REVIEW
 Agent(.claude/agents/php-reviewer.md, subagent_type: "general-purpose"):
   Input: git diff and new files
   Output: .claude/output/reviews/{task-slug}-php.md

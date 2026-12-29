@@ -1,0 +1,44 @@
+# Access, queries and migrations. How to read: .claude/rules/README.md
+rules:
+  - id: data.foreign-is-404
+    severity: block
+    ask: "Does another user's object give 404, the same as a missing one?"
+    rule: New code answers 404 with the same message in both cases, so that the response does not reveal that the object exists. Simplest way - put owner_id into the query with findOrFail().
+    except: The deleted profile stays 403 account_deleted. Endpoints that answer 403 now are changed only by a separate task, it is a contract change.
+
+  - id: data.owner-in-every-write
+    severity: block
+    ask: "Is owner_id checked for every id of the request, on writes as well as reads?"
+    rule: For a list, only ids that passed the check go into the UPDATE and into the job, and the condition is repeated in the query.
+
+  - id: data.atomic-write
+    severity: block
+    ask: "Can two parallel requests both pass the check before the write?"
+    rule: Instead of read-then-write use a conditional UPDATE, an upsert on a unique index, or lockForUpdate() in a fixed order of ids.
+
+  - id: data.join-conditions
+    severity: block
+    ask: "Does the join compare the right columns and account for soft-deleted rows and NULL?"
+    rule: Check the columns against both tables; a joined table does not get the soft delete condition by itself; a LEFT JOIN gives NULL even for a NOT NULL column.
+
+  - id: data.no-not-in-subquery
+    severity: warn
+    ask: "Is 'not processed yet' selected with NOT IN (subquery)?"
+    rule: Use whereDoesntHave() or whereNotExists(); NOT IN returns nothing if the subquery contains NULL.
+
+  - id: data.migration-schema-or-data
+    severity: block
+    ask: "Does one migration change both the schema and the data?"
+    rule: Make two migrations.
+    except: A backfill without which the column of the same migration cannot become NOT NULL.
+
+  - id: data.migration-reversible
+    severity: block
+    ask: "Does down() work, and has up, down, up been run?"
+    rule: Run the cycle only on the test database. If the data cannot be restored, down() returns the schema and the plan says so.
+
+  - id: data.migration-no-exists-guard
+    severity: warn
+    ask: "Does up() check whether the thing it creates already exists?"
+    rule: A migration runs once, the check only hides a broken state.
+    except: dropIfExists in down().

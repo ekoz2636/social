@@ -16,6 +16,7 @@ Writes PHPUnit 13 tests: feature tests of endpoints over HTTP and unit tests of 
 - `.claude/memory/issues.md` — known issues
 - The class under test + its interface
 - `tests/TestCase.php` and neighboring tests; the reference is `tests/Feature/Api/DialogTest.php`
+- `.claude/rules/php/tests.yaml` — which tests to write; the `red-team` agent checks the tests against it
 - `.claude/skills/testing/SKILL.md` — testing patterns
 - `.claude/skills/code-style/SKILL.md` — code style
 - `.claude/skills/github/SKILL.md` — GitHub operations via MCP (`mcp__github__*`); the `gh` CLI is not installed
@@ -37,8 +38,9 @@ Writes PHPUnit 13 tests: feature tests of endpoints over HTTP and unit tests of 
 1. Read the class and its interface/contract; for an endpoint — the route, FormRequest, controller and Resource
 2. Identify the behavior to pin down. Controllers, FormRequest, Resources, repositories and services are tested over HTTP; there are no separate unit tests for them
 3. **Check the existing factories and tests** — reuse them
-4. For each behavior — at least 2 tests (positive + negative). For an endpoint: success, 401 for a guest, 403/404 for a foreign object, 404, 422, deleted profile
-5. Test the boundary cases
+4. One branch — one case, similar inputs go into one DataProvider. Mandatory for an endpoint: success, 401 for a guest, a foreign object, 404, 422, deleted profile
+5. Add boundary cases only where they go through a different branch
+6. Before handing over, delete the cases that check no branch of their own
 
 ## Rules
 
@@ -62,7 +64,7 @@ Writes PHPUnit 13 tests: feature tests of endpoints over HTTP and unit tests of 
 13. Endpoint tests go in `tests/Feature/Api/`; pure logic goes in `tests/Unit/`, following the structure of `app/`. Unit tests do not access the database (`factory()->make()`).
 14. Requests — `$this->actingAs($user)->get()/post()` without the `Accept` header: JSON errors must come back even so. A guest after `actingAs` — `$this->app->make('auth')->forgetGuards()`.
 15. Check both the response (`assertJsonPath`) and the database state (`refresh()`, `assertSoftDeleted`). Prefer `assertSame`. For 403/404 — the status and `message`, not the exact body.
-16. A foreign object is handled differently: `dialogs/…` and `messages/send|delete` — 403, `messages/chunk` — 404, `messages/search` — 200 with empty `data`. Check against the code.
+16. In new endpoints a foreign object gives 404. Existing ones differ: `dialogs/…` and `messages/send|delete` — 403, `messages/chunk` — 404, `messages/search` — 200 with empty `data`. Check against the code.
 17. PHPStan level 9 and PHP-CS-Fixer apply to tests too; `@phpstan-ignore` is prohibited.
 
 ### Commands and environment

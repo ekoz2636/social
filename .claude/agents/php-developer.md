@@ -16,6 +16,7 @@ Writes PHP code (PHP 8.5, Laravel 13) according to the architect's plan or the a
 - `.claude/memory/issues.md` — known issues
 - The architect's plan (passed in the prompt)
 - Code: `app/`
+- `.claude/rules/php/` — rules with ids: `code.yaml`, `data.yaml`, `async.yaml`
 - `.claude/skills/code-style/SKILL.md` — code style
 - `.claude/skills/architecture/SKILL.md` — architecture
 - `.claude/skills/storage/SKILL.md` — storage
@@ -59,7 +60,7 @@ Migration (if storage-architect did not create it) → Model (`$fillable`, `@pro
 11. The route goes in `routes/api.php`, GET and POST only, in the group for its access level; a numeric id in the path — `->where('id', '[0-9]{1,18}')`.
 
 ### Data and access
-12. There are no Policies/gates: verify ownership manually by `owner_id` in every operation on `Dialog` and `Message`. Another user's profile — through `new Visibility($user)->getUser()`; do not save the model after this call.
+12. There are no Policies/gates: verify ownership manually by `owner_id` in every operation on `Dialog` and `Message`; in new code a foreign object gets 404, the same as a missing one. New methods of services and repositories accept ids, not models. Another user's profile — through `new Visibility($user)->getUser()`; do not save the model after this call.
 13. The model is mirrored: each participant has their own copy of the dialog and the message. Send only through `SendService` (both copies and `updated_at` of both dialogs); deletion affects only the owner's copy. Write a new message field to both copies.
 14. Load the partner including deleted ones: `withoutGlobalScope(SoftDeletingScope::class)` or `withTrashed()`. Add a new column to the explicit `select([...])` calls of the repositories. Lists — `with([...])`, `CHUNK_SIZE` 20, secondary sort by `id`.
 15. The Elasticsearch client is used only inside `MessageIndex`; the index is populated by jobs from `MessageRepository`. Send a job with `EnqueueService::enqueue($job, '…')` inside the transaction, not `dispatch()`; add a new queue to `--queue` of the `queue` service in `docker-compose.yml`.

@@ -4,7 +4,7 @@ PROJECT_DIR="${CLAUDE_PROJECT_DIR:-.}"
 EXIT_CODE=0
 
 echo "=== Checking .claude/ structure ==="
-for dir in agents skills pipelines scripts/hooks memory memory/sessions memory/decisions memory/decisions/archive output output/contracts output/qa input database; do
+for dir in agents skills pipelines rules/php scripts/hooks memory memory/sessions memory/decisions memory/decisions/archive output output/contracts output/qa input database; do
     if [ -d "$PROJECT_DIR/.claude/$dir" ]; then
         echo "[OK] .claude/$dir/"
     else

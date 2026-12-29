@@ -1,0 +1,55 @@
+# Simplicity, layers and comments. How to read: .claude/rules/README.md
+rules:
+  - id: code.reuse-first
+    severity: block
+    ask: "Was an analogue searched for before writing a new component?"
+    rule: Look for a relation, a repository method, a util and a neighbouring scenario; a finding must name the path of the analogue.
+
+  - id: code.no-single-use-abstraction
+    severity: block
+    ask: "Is this class, method, trait, constant or parameter used more than once, or required by the task?"
+    rule: Used once and not required by the layers of the project means it stays at the place of the call.
+    except: The layers themselves (FormRequest, Resource, service, repository, DTO) and constants that name a limit, like CHUNK_SIZE.
+
+  - id: code.no-forced-dedup
+    severity: warn
+    ask: "Does the abstraction exist only to remove similar lines?"
+    rule: Two similar pieces with different logic stay separate if merging them makes reading harder.
+
+  - id: code.interface-needs-two
+    severity: block
+    ask: "Does the new interface have at least two implementations?"
+    rule: One implementation means no interface; a test is not a reason for one.
+    except: Repositories, they always have an interface with a bind in RepositoriesServiceProvider.
+
+  - id: code.pass-id-not-model
+    severity: block
+    ask: "Does a new method of a service or repository accept an id instead of a model?"
+    rule: Services and repositories accept ids, scalars and DTOs, and load the row themselves with the select they need.
+    except: Existing signatures (UserRepository, QueueMessageRepository, MessageIndex) are not rewritten along the way.
+
+  - id: code.request-does-not-transform
+    severity: warn
+    ask: "Does the FormRequest only validate and return typed values?"
+    rule: Calculations and decisions live in a service; a conditionally required field is a rule in rules(), not an if in the controller.
+
+  - id: code.no-useless-validation
+    severity: warn
+    ask: "Is the value that is being checked or converted actually used?"
+    rule: Do not repair input that validation already guarantees, do not limit values nobody reads.
+    except: Never applies to owner_id checks and FormRequest rules of fields that are used.
+
+  - id: code.scenario-exists
+    severity: warn
+    ask: "Can the application really get into the state this code handles?"
+    rule: Name the endpoint, command or job that leads there; if there is none, neither the guard nor its test is written.
+
+  - id: code.comment-short-and-local
+    severity: warn
+    ask: "Is the comment one line, next to the line it is about, and about something not obvious?"
+    rule: One short sentence in English about the "why". A comment for the whole method about one of its lines gets outdated.
+
+  - id: code.rename-not-explain
+    severity: warn
+    ask: "Does the comment explain what the name should say?"
+    rule: Rename the method or variable and remove the comment.

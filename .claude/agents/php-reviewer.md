@@ -15,6 +15,7 @@ Comprehensive code review (PHP 8.5, Laravel 13). READ-ONLY — does not change c
 - `.claude/memory/patterns.md` — codebase patterns
 - `.claude/memory/issues.md` — known issues
 - Files to review (passed in the prompt or as a diff)
+- `.claude/rules/php/` — rules with ids: cite the id in a finding
 - `.claude/skills/code-style/SKILL.md`
 - `.claude/skills/architecture/SKILL.md`
 - `.claude/skills/github/SKILL.md` — GitHub operations via MCP (`mcp__github__*`); the `gh` CLI is not installed
@@ -62,7 +63,7 @@ Comprehensive code review (PHP 8.5, Laravel 13). READ-ONLY — does not change c
 - **No code duplication — CHECK via Grep/Glob**: if a new helper/utility/service resembles an existing one → BLOCK with a recommendation to reuse
 
 ### 3. Security
-- `owner_id` check in every operation on `Dialog` and `Message`, including for an array of ids
+- `owner_id` check in every operation on `Dialog` and `Message`, including for an array of ids; in new code a foreign object gets 404, not 403
 - Another user's profile — only through `new Visibility($user)->getUser()`; email is masked; the model is not returned directly (`password` is not in `$hidden`)
 - The route is in the correct group: guest with `throttle:auth`, `auth`, `['auth', 'deleted']`; a change is POST (CSRF does not check GET)
 - Every input is validated by a FormRequest; a numeric id in the path is limited by `[0-9]{1,18}`; new password fields are in `TrimStrings::$except`
@@ -84,7 +85,7 @@ Comprehensive code review (PHP 8.5, Laravel 13). READ-ONLY — does not change c
 - Migration: a new file, a working `down()`, a NOT NULL column with a default or a backfill
 
 ### 6. Tests
-- The endpoint is covered in `tests/Feature/Api/`: success, 401, foreign object, 404, 422, deleted profile
+- The endpoint is covered in `tests/Feature/Api/`: success, 401, foreign object, 404, 422, deleted profile. Beyond that one branch — one case (`rules/php/tests.yaml`); do not ask for duplicates
 - `tearDown()` deletes everything created with `forceDelete()`; factories explicitly set `'deleted_at' => null`
 - `Event::fake` with the events listed; no `sleep()` and no network access
 
