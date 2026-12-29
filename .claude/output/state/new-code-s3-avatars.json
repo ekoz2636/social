@@ -32,10 +32,11 @@
     },
     "6": {
       "name": "REVIEW",
-      "status": "in_progress"
+      "status": "completed",
+      "completed_at": "2026-12-29T20:08:28+03:00"
     }
   },
-  "status": "in_progress",
+  "status": "done",
   "decisions": {
     "spec": "approved by user",
     "env_keys": "Claude appends keys and switches FILESYSTEM_DRIVER, without printing other contents",
