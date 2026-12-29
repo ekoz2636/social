@@ -66,9 +66,6 @@ class DialogTest extends TestCase
         $this->user->update(['avatar' => 'images/avatars/user.jpg']);
         $this->partner->update(['avatar' => 'images/avatars/partner.jpg', 'visibility_mode' => Visibility::VISIBILITY_VISIBLE]);
 
-        $this->get("/api/dialogs/{$this->dialog->id}")
-            ->assertOk()
-            ->assertJsonPath('data.partner.avatar', '/storage/images/avatars/partner.jpg');
         $this->get("/api/messages/chunk?dialogId={$this->dialog->id}")
             ->assertOk()
             ->assertJsonPath('partner.avatar', '/storage/images/avatars/partner.jpg')

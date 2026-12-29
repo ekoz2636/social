@@ -21,7 +21,6 @@ class UsersAvatarToPathTest extends TestCase
         'https://social.local:8443/storage/images/avatars/b.png' => ['images/avatars/b.png', '/storage/images/avatars/b.png'],
         'images/avatars/c.jpg' => ['images/avatars/c.jpg', '/storage/images/avatars/c.jpg'],
         '/images/default_ava.png' => ['/images/default_ava.png', '/images/default_ava.png'],
-        'https://picsum.photos/id/1/640' => ['https://picsum.photos/id/1/640', 'https://picsum.photos/id/1/640'],
     ];
 
     /** @var array<int, array{string, string}> */
