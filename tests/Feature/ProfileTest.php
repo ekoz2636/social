@@ -8,12 +8,17 @@ use App\Helpers\User\Avatar;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
 {
+    private const string OLD_AVATAR = 'images/avatars/old.jpg';
+
     private User $user;
 
     public function setUp(): void
@@ -170,6 +175,89 @@ class ProfileTest extends TestCase
         Storage::delete(Avatar::getAvatarRelativePath($file->hashName()));
     }
 
+    public function testNewAvatarReplacesTheOldFile(): void
+    {
+        $this->useOldAvatar();
+        $file = UploadedFile::fake()->image('new.jpg');
+
+        $path = Avatar::getAvatarRelativePath($file->hashName());
+        $this->saveAvatar($file)->assertOk()->assertJsonPath('data.avatar', "/storage/{$path}");
+
+        $this->assertSame($path, $this->user->refresh()->avatar);
+        $this->assertSame([$path], Storage::allFiles());
+    }
+
+    public function testSaveWithoutAvatarKeepsTheFile(): void
+    {
+        $this->useOldAvatar();
+
+        $this->saveAvatar(null)->assertOk()->assertJsonPath('data.avatar', '/storage/' . self::OLD_AVATAR);
+
+        $this->assertOldAvatarIsKept();
+    }
+
+    public function testFailedSaveKeepsTheOldAvatar(): void
+    {
+        $this->useOldAvatar();
+        User::saved(fn() => throw new \RuntimeException('The row is not saved'));
+
+        $this->saveAvatar(UploadedFile::fake()->image('new.jpg'))->assertInternalServerError();
+
+        $this->assertOldAvatarIsKept();
+    }
+
+    public function testOldAvatarIsDeletedOnlyAfterTheCommit(): void
+    {
+        $this->useOldAvatar();
+
+        DB::beginTransaction();
+        try {
+            $this->saveAvatar(UploadedFile::fake()->image('new.jpg'))->assertOk();
+            Storage::assertExists(self::OLD_AVATAR);
+        } finally {
+            DB::rollBack();
+        }
+        $this->assertOldAvatarIsKept();
+
+        DB::transaction(fn() => $this->saveAvatar(UploadedFile::fake()->image('new.jpg'))->assertOk());
+        Storage::assertMissing(self::OLD_AVATAR);
+    }
+
+    public function testFailedDeletionOfTheOldAvatarIsNotAnError(): void
+    {
+        $this->user->update(['avatar' => self::OLD_AVATAR]);
+        // a directory cannot be deleted as a file
+        Storage::makeDirectory(self::OLD_AVATAR);
+        $file = UploadedFile::fake()->image('new.jpg');
+
+        $this->saveAvatar($file)->assertOk();
+
+        $this->assertTrue(Storage::directoryExists(self::OLD_AVATAR));
+        $this->assertSame(Avatar::getAvatarRelativePath($file->hashName()), $this->user->refresh()->avatar);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function notUploadedAvatars(): array
+    {
+        return [
+            'default picture' => ['/images/default_ava.png', 'images/avatars/default_ava.png'],
+            'URL from before the migration' => ['/storage/images/avatars/old.jpg', self::OLD_AVATAR],
+        ];
+    }
+
+    #[DataProvider('notUploadedAvatars')]
+    public function testOnlyStoragePathsAreDeleted(string $avatar, string $fileWithTheSameName): void
+    {
+        $this->user->update(['avatar' => $avatar]);
+        Storage::put($fileWithTheSameName, 'content');
+
+        $this->saveAvatar(UploadedFile::fake()->image('new.jpg'))->assertOk();
+
+        Storage::assertExists($fileWithTheSameName);
+    }
+
     public function testEditSaveAvatarValidationError(): void
     {
         $userActing = $this->actingAs($this->user);
@@ -270,5 +358,25 @@ class ProfileTest extends TestCase
             'visibilityMode' => 'The selected visibility mode is invalid.',
             'email' => 'The email must be a valid email address.',
         ]);
+    }
+
+    private function useOldAvatar(): void
+    {
+        $this->user->update(['avatar' => self::OLD_AVATAR]);
+        Storage::put(self::OLD_AVATAR, 'content');
+    }
+
+    /**
+     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
+    private function saveAvatar(?UploadedFile $avatar): TestResponse
+    {
+        return $this->actingAs($this->user)->post('/api/profile/edit/save', ['firstName' => 'John', 'lastName' => 'Doe', 'avatar' => $avatar]);
+    }
+
+    private function assertOldAvatarIsKept(): void
+    {
+        $this->assertSame(self::OLD_AVATAR, $this->user->refresh()->avatar);
+        Storage::assertExists(self::OLD_AVATAR);
     }
 }

@@ -16,11 +16,14 @@
   <php>
     <!-- "server", not "env": the container passes .env values in $_SERVER, Laravel reads it first, and "env" does not override it -->
     <server name="APP_ENV" value="testing"/>
+    <server name="AWS_BUCKET" value="social-avatars-test"/>
+    <server name="AWS_URL" value="/storage"/>
     <server name="BCRYPT_ROUNDS" value="4"/>
     <server name="BROADCAST_CONNECTION" value="null"/>
     <server name="CACHE_DRIVER" value="array"/>
     <server name="DB_DATABASE" value="social_test"/>
     <server name="ELASTICSEARCH_MESSAGES_INDEX" value="messages_test"/>
+    <server name="FILESYSTEM_DRIVER" value="s3"/>
     <server name="LOG_CHANNEL" value="null"/>
     <server name="MAIL_DRIVER" value="array"/>
     <server name="QUEUE_CONNECTION" value="sync"/>

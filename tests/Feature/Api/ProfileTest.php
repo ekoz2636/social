@@ -23,7 +23,7 @@ class ProfileTest extends TestCase
             'deleted_at' => null,
             'date_of_birth' => '1990-05-06',
             'about' => 'About me',
-            'avatar' => '/storage/images/avatars/other.jpg',
+            'avatar' => 'images/avatars/other.jpg',
             'visibility_mode' => Visibility::VISIBILITY_VISIBLE,
         ]);
         $this->actingAs($this->user);

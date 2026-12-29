@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace App\Console\Commands\E2e;
 
 use App\Helpers\User\Avatar;
-use App\Models\User;
 use Database\Seeders\E2eSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class Reset extends Command
@@ -25,6 +23,8 @@ class Reset extends Command
         'elasticsearch.indices.messages' => 'messages_e2e',
         'cache.default' => 'redis',
         'database.redis.cache.database' => '11',
+        'filesystems.default' => 's3',
+        'filesystems.disks.s3.bucket' => 'social-avatars-e2e',
     ];
 
     protected $signature = 'e2e:reset';
@@ -53,19 +53,11 @@ class Reset extends Command
     }
 
     /**
-     * The avatars directory is shared with the working environment. The seeder does not create files,
-     * so all files mentioned in the e2e database were uploaded by the tests.
+     * The bucket belongs to the e2e environment, and the seeder does not create files.
      */
     private function deleteUploadedAvatars(): void
     {
-        if (!Schema::hasTable('users')) {
-            return;
-        }
-
-        $prefix = Storage::url(Avatar::getAvatarRelativePath()) . '/';
-        foreach (User::withTrashed()->where('avatar', 'like', "{$prefix}%")->get(['avatar']) as $user) {
-            Storage::delete(Avatar::getAvatarRelativePath(basename($user->avatar)));
-        }
+        Storage::delete(Storage::files(Avatar::getAvatarRelativePath()));
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Utils\Faker\Provider\PicsumImage;
 use App\Utils\Randomize;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -42,16 +43,26 @@ class UserFactory extends Factory
     }
 
     /**
-     * Downloads a random picture, so it needs the network and an existing avatars directory.
+     * Downloads a random picture, so it needs the network.
      */
     public function withAvatar(): static
     {
-        return $this->state(function (): array {
-            $this->faker->addProvider(new PicsumImage($this->faker));
+        return $this->state(fn(): array => ['avatar' => $this->uploadRandomPicture()]);
+    }
 
-            return [
-                'avatar' => '/storage' . DIRECTORY_SEPARATOR . Avatar::getAvatarRelativePath() . DIRECTORY_SEPARATOR . $this->faker->image(Avatar::getAvatarPublicPath(), 640, 480, null, false),
-            ];
-        });
+    private function uploadRandomPicture(): string
+    {
+        $image = PicsumImage::image(null, 640, 480);
+        if (!\is_string($image)) {
+            return Avatar::getDefaultAvatar();
+        }
+
+        $path = Storage::putFile(Avatar::getAvatarRelativePath(), $image);
+        \unlink($image);
+        if ($path === false) {
+            throw new \RuntimeException('Failed to store the avatar');
+        }
+
+        return $path;
     }
 }

@@ -52,12 +52,6 @@ kibana-data-view:
 		-X POST http://localhost:5601/api/data_views/data_view -H 'kbn-xsrf: true' -H 'Content-Type: application/json' \
 		-d '{"override": true, "data_view": {"id": "logstash", "name": "Logs", "title": "logstash-*", "timeFieldName": "@timestamp"}}'
 
-storage-link:
-	@docker-compose exec app bash -c "php artisan storage:link"
-
-create-avatars-dir:
-	@docker-compose exec app bash -c "mkdir storage/app/public/images/avatars -p"
-
 storage-permissions:
 	@docker-compose exec app bash -c "chmod -R a+rwX storage bootstrap/cache"
 
@@ -77,5 +71,5 @@ lint: cs-check phpcs phpstan
 
 check: lint test openapi-check
 
-project-install: env-file spa-dist-dir compose-up composer-install env-install storage-link create-avatars-dir db-install storage-permissions kibana-data-view
+project-install: env-file spa-dist-dir compose-up composer-install env-install db-install storage-permissions kibana-data-view
 	@echo "Project was successfully installed."

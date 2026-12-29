@@ -56,10 +56,13 @@ jobs:
       DB_PASSWORD: secret
       ELASTICSEARCH_HOST: http://127.0.0.1:9200
       ELASTICSEARCH_MESSAGES_INDEX: messages_test
+      AWS_ENDPOINT: http://127.0.0.1:8333
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: cp .env.example .env && php artisan key:generate --force
+      # the storage and its buckets from docker-compose.yml
+      - run: docker compose run --rm s3-init
       - run: php artisan migrate --force
       - run: php artisan elasticsearch:createIndex
       - run: vendor/bin/phpunit

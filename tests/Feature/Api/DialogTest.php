@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Api;
 
 use App\Events\MessageSent;
+use App\Helpers\User\Visibility;
 use App\Models\Dialog;
 use App\Models\Message;
 use App\Models\QueueMessage;
@@ -58,6 +59,20 @@ class DialogTest extends TestCase
             ->assertJsonPath('data.partner.id', $this->partner->id)
             ->assertJsonPath('data.partner.firstName', $this->partner->first_name)
             ->assertJsonPath('data.partner.avatar', '/images/hidden.gif');
+    }
+
+    public function testUploadedAvatarsAreUrls(): void
+    {
+        $this->user->update(['avatar' => 'images/avatars/user.jpg']);
+        $this->partner->update(['avatar' => 'images/avatars/partner.jpg', 'visibility_mode' => Visibility::VISIBILITY_VISIBLE]);
+
+        $this->get("/api/dialogs/{$this->dialog->id}")
+            ->assertOk()
+            ->assertJsonPath('data.partner.avatar', '/storage/images/avatars/partner.jpg');
+        $this->get("/api/messages/chunk?dialogId={$this->dialog->id}")
+            ->assertOk()
+            ->assertJsonPath('partner.avatar', '/storage/images/avatars/partner.jpg')
+            ->assertJsonPath('owner.avatar', '/storage/images/avatars/user.jpg');
     }
 
     public function testBothSidesGetTheSameChannelAfterTheFirstMessage(): void

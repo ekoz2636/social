@@ -64,6 +64,15 @@ return [
             'region' => env('AWS_DEFAULT_REGION'),
             'bucket' => env('AWS_BUCKET'),
             'url' => env('AWS_URL'),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            // a failed write or deletion returns false, the reason goes to the log
+            'report' => true,
+            // AWS buckets have ACLs disabled by default and reject "private", which Flysystem sends
+            'options' => ['ACL' => 'bucket-owner-full-control', 'CacheControl' => 'public, max-age=2592000'],
+            // an upload runs inside a database transaction
+            'http' => ['connect_timeout' => 2, 'timeout' => 10],
+            'retries' => 1,
         ],
 
     ],

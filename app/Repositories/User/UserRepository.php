@@ -9,6 +9,7 @@ use App\Dto\User\SettingsSaveDto;
 use App\Helpers\User\Avatar;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class UserRepository implements UserRepositoryInterface
@@ -20,12 +21,17 @@ class UserRepository implements UserRepositoryInterface
         $user->about = $saveDto->getAbout();
         $user->date_of_birth = $saveDto->getDateOfBirth();
 
+        $oldAvatar = $user->avatar;
         if ($saveDto->getAvatar() !== null) {
-            $this->deleteAvatar($user);
             $user->avatar = $this->uploadAvatar($saveDto->getAvatar());
         }
 
         $user->save();
+
+        // a rollback must leave the old file in place
+        if ($user->avatar !== $oldAvatar) {
+            DB::afterCommit(fn() => $this->deleteAvatar($oldAvatar));
+        }
 
         return $user;
     }
@@ -50,22 +56,6 @@ class UserRepository implements UserRepositoryInterface
         return $user;
     }
 
-    public function uploadAvatar(UploadedFile $avatar): string
-    {
-        $path = $avatar->storeAs(Avatar::getAvatarRelativePath(), $avatar->hashName());
-        if ($path === false) {
-            throw new \RuntimeException('Failed to store the avatar');
-        }
-
-        return Storage::url($path);
-    }
-
-    public function deleteAvatar(User $user): void
-    {
-        $filename = \basename($user->avatar);
-        Storage::delete(Avatar::getAvatarRelativePath($filename));
-    }
-
     public function delete(User $user): void
     {
         $user->delete();
@@ -76,5 +66,22 @@ class UserRepository implements UserRepositoryInterface
         $user->restore();
 
         return $user;
+    }
+
+    private function uploadAvatar(UploadedFile $avatar): string
+    {
+        $path = $avatar->storeAs(Avatar::getAvatarRelativePath(), $avatar->hashName());
+        if ($path === false) {
+            throw new \RuntimeException('Failed to store the avatar');
+        }
+
+        return $path;
+    }
+
+    private function deleteAvatar(string $avatar): void
+    {
+        if (Avatar::isUploaded($avatar)) {
+            Storage::delete($avatar);
+        }
     }
 }

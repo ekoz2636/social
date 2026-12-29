@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Helpers\User;
 
+use Illuminate\Support\Facades\Storage;
+
 class Avatar
 {
     public const MIME_TYPES = ['jpeg', 'png', 'jpg', 'gif'];
@@ -21,9 +23,17 @@ class Avatar
         return $path;
     }
 
-    public static function getAvatarPublicPath(?string $filename = null): string
+    /**
+     * The column holds a storage path of an uploaded avatar or a URL of a built-in image.
+     */
+    public static function isUploaded(string $avatar): bool
     {
-        return storage_path('app/public/' . self::getAvatarRelativePath($filename));
+        return \str_starts_with($avatar, self::getAvatarRelativePath() . '/');
+    }
+
+    public static function getUrl(string $avatar): string
+    {
+        return self::isUploaded($avatar) ? Storage::url($avatar) : $avatar;
     }
 
     public static function getHiddenAvatar(): string

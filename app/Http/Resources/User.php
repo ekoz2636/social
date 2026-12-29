@@ -34,7 +34,7 @@ class User extends AbstractResource
             /** @var int|null */
             'yearOfBirth' => $dateOfBirth->year ?? null,
             'about' => $user->about,
-            'avatar' => $user->trashed() ? Avatar::getDeletedAvatar() : $user->avatar,
+            'avatar' => $user->trashed() ? Avatar::getDeletedAvatar() : Avatar::getUrl($user->avatar),
             'email' => Email::obfuscateEmail($user->email),
             'visibilityMode' => $user->visibility_mode,
             'deletedAt' => $user->deleted_at,
