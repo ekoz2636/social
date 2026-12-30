@@ -52,8 +52,9 @@
     "openapi_status": "user: the status field of successful responses in the schema is accepted"
   },
   "next": [
-    "RED_TEAM_TESTS, REVIEW",
-    "ask the user about the privacy check of the \"Queue message has failed\" log",
+    "the user decides: 1) bring back the check that the \"Queue message has failed\" log has no message text + except in tests.no-log-assert; 2) keep BrokerQueueTest::testConfirmationTimeoutIsNotSuccess + except in tests.no-trivial (both recommended)",
+    "repeat RED_TEAM_TESTS (retry 1, the verdict was BLOCK, findings 1, 2, 4, 5 are fixed)",
+    "REVIEW",
     "delete the auto-memory rules-fix-in-progress"
   ],
   "open": [

@@ -12,7 +12,8 @@
 | После шага 5 | `OK (230 tests, 864 assertions)` |
 | Шаг 6, новые кейсы рядом со старыми | `OK (251 tests, 939 assertions)` |
 | После удалений шага 6 и шага 7, дважды | `OK (220 tests, 796 assertions)` |
-| Последний прогон | `OK (220 tests, 797 assertions)` |
+| После шагов 3-7 | `OK (220 tests, 797 assertions)` |
+| Последний, после замечаний red-team | `OK (220 tests, 798 assertions)` |
 
 `php-cs-fixer check`, `phpcs`, `phpstan analyse` по проекту: без ошибок. `app/` не менялся. Ошибок в `app/` тесты не нашли.
 
@@ -70,13 +71,21 @@
 - `BroadcastingAuthTest`, канал `user.{id}`: отклоняет фреймворк.
 - `TimestampsTraitTest`, `DateInterval` -> `null`: такое значение никто не передаёт.
 - `DateOfBirthTest`, `InvalidDateException`: до неё не доходит, раньше срабатывает `checkdate`.
+- `Unit/Events/MessageSentTest::testDialogWithoutPartnerCopyIsRejected`: `throw` в `Events/MessageSent.php` остаётся без теста, ни один запрос к нему не приводит.
 - `QueueMessagesTest`, проверки лога (критерий приёмки). Больше не проверяется, что в лог `Queue message has failed` не попадает тело с текстом личных сообщений (`PublishService::fail()`) и что проигравший процесс не пишет в лог.
+
+## Замечания red-team (`rules-fix-redteam-tests.md`)
+
+- **№ 1.** При шаге 6 из `MessageDeleteTest::testNotFound` пропала проверка своего уже удалённого сообщения, и этот отчёт о потере не говорил. План считал её той же веткой, но это другое условие (`deleted_at IS NULL`). Возвращена набором «own and already deleted»: 404 с тем же текстом. Мутация `Message::withTrashed()` в `DeleteService`: набор падает (200 вместо 404), файл восстановлен, `git diff app/` пуст.
+- **№ 2.** `testDialogWithoutPartnerCopyIsRejected` удалён по плану, проверка в `app/` осталась.
+- **№ 4.** `testUnreadableBodyDoesNotStopTheNextMessage` сравнивает текст `last_error`.
+- **№ 5.** `Api/ProfileTest::testDeletedProfile` делает один запрос и сравнивает точное значение `deletedAt`.
+- **Ждут решения пользователя:** `BrokerQueueTest::testConfirmationTimeoutIsNotSuccess` (№ 3) и проверка лога `Queue message has failed`. Не тронуты.
 
 ## Отступления от плана
 
-Оставлены три теста, которые план удаляет: их поведение больше ничто не проверяет.
+Оставлены два теста, которые план удаляет: их поведение больше ничто не проверяет.
 
-- `Unit/Events/MessageSentTest::testDialogWithoutPartnerCopyIsRejected`: `throw` в `Events/MessageSent.php`.
 - `BrokerQueueTest::testConfirmationTimeoutIsNotSuccess`: таймаут подтверждения не считается успехом.
 - `BrokerQueueTest::testReplyOfTheBrokerIsNotAwaitedForever`: без `channel_rpc_timeout` зависший брокер блокирует запрос.
 
