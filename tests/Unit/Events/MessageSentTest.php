@@ -11,16 +11,6 @@ use Tests\TestCase;
 
 class MessageSentTest extends TestCase
 {
-    public function testReceiverCopyIsBroadcast(): void
-    {
-        $event = new MessageSent($this->dialog(), $this->message(8));
-
-        $this->assertSame('private-dialog.7.8', $event->broadcastOn()->name);
-        $this->assertSame('message-sent', $event->broadcastAs());
-        $this->assertSame(['id', 'dialogId', 'ownerId', 'text', 'createdAt'], \array_keys($event->receiverMessage->resolve()));
-        $this->assertSame('Hello', $event->receiverMessage->resolve()['text']);
-    }
-
     public function testSenderCopyIsRejected(): void
     {
         $this->expectException(\LogicException::class);

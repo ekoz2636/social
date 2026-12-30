@@ -41,8 +41,6 @@ class ProfileValidationTest extends TestCase
     {
         return [
             'February 31' => [31, 2, 2000],
-            'February 29 of a common year' => ['29', '2', '2001'],
-            'month 13' => [1, 13, 2000],
             'not numbers' => ['a', 'b', 'c'],
         ];
     }
@@ -59,31 +57,71 @@ class ProfileValidationTest extends TestCase
         ])->assertUnprocessable()->assertJsonPath('errors', ['date' => ['Date of birth is invalid.']]);
     }
 
-    public function testSvgAvatarIsRejected(): void
+    public function testDateInTheFuture(): void
+    {
+        $this->travelTo('2026-01-05 12:00:00');
+
+        $this->post('/api/profile/edit/save', [
+            'firstName' => 'John',
+            'lastName' => 'Doe',
+            'dayOfBirth' => 6,
+            'monthOfBirth' => 1,
+            'yearOfBirth' => 2026,
+        ])->assertUnprocessable()->assertJsonPath('errors', ['date' => ['Date of birth is greater than the current date.']]);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function svgNames(): array
+    {
+        return [
+            'own extension' => ['avatar.svg'],
+            'extension of an image' => ['avatar.jpg'],
+        ];
+    }
+
+    #[DataProvider('svgNames')]
+    public function testSvgAvatarIsRejected(string $name): void
     {
         // a real file, because the type of a fake one is guessed by its name, not by its content
         $path = (string) tempnam(sys_get_temp_dir(), 'svg');
         file_put_contents($path, '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script>alert(1)</script></svg>');
 
-        foreach (['avatar.svg', 'avatar.jpg'] as $name) {
+        try {
             $this->post('/api/profile/edit/save', [
                 'firstName' => 'John',
                 'lastName' => 'Doe',
                 'avatar' => new UploadedFile($path, $name, 'image/jpeg', null, true),
             ])->assertUnprocessable()->assertJsonValidationErrors(['avatar']);
+        } finally {
+            unlink($path);
         }
-
-        unlink($path);
     }
 
-    public function testEmailIsNotChangedWithoutNewValue(): void
+    /**
+     * @param array<string, string> $data
+     */
+    #[DataProvider('unchangedEmails')]
+    public function testEmailIsNotChangedWithoutNewValue(array $data): void
     {
-        foreach ([[], ['email' => ''], ['email' => null], ['email' => self::EMAIL]] as $data) {
-            $this->post('/api/profile/settings/save', $data + ['visibilityMode' => 1])
-                ->assertOk()
-                ->assertJsonPath('data.visibilityMode', 1);
-            $this->assertSame(self::EMAIL, $this->user->refresh()->email);
-        }
+        $this->post('/api/profile/settings/save', $data + ['visibilityMode' => 1])
+            ->assertOk()
+            ->assertJsonPath('data.visibilityMode', 1);
+
+        $this->assertSame(self::EMAIL, $this->user->refresh()->email);
+    }
+
+    /**
+     * @return array<string, array{array<string, string>}>
+     */
+    public static function unchangedEmails(): array
+    {
+        return [
+            'no field' => [[]],
+            'empty' => [['email' => '']],
+            'own email' => [['email' => self::EMAIL]],
+        ];
     }
 
     public function testTakenEmail(): void

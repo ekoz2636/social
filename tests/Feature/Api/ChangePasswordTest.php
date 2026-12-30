@@ -37,7 +37,7 @@ class ChangePasswordTest extends TestCase
     {
         $newPassword = ' secret123 ';
 
-        $this->actingAs($this->user)->post(self::URL, $this->data($newPassword))
+        $this->actingAs($this->user)->post(self::URL, self::data($newPassword))
             ->assertOk()
             ->assertJsonPath('data.id', $this->user->id);
 
@@ -54,31 +54,58 @@ class ChangePasswordTest extends TestCase
             ->assertJsonPath('data.id', $this->user->id);
     }
 
-    public function testConfirmationIsComparedWithTheUntrimmedNewPassword(): void
+    /**
+     * @param array<string, mixed>        $data
+     * @param array<string, list<string>> $errors
+     */
+    #[DataProvider('wrongData')]
+    public function testWrongData(array $data, array $errors): void
     {
-        $this->actingAs($this->user)->post(self::URL, $this->data('secret123 ', 'secret123'))
+        $this->actingAs($this->user)->post(self::URL, $data)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['new_password_confirmation']);
+            ->assertJsonPath('errors', $errors);
 
         $this->assertTrue(Hash::check(self::PASSWORD, $this->user->refresh()->password));
     }
 
-    public function testConfirmationIsRequired(): void
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, list<string>>}>
+     */
+    public static function wrongData(): array
     {
-        $this->actingAs($this->user)->post(self::URL, ['password' => self::PASSWORD, 'new_password' => 'secret123'])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.new_password_confirmation', ['The new password confirmation field is required.']);
-
-        $this->assertTrue(Hash::check(self::PASSWORD, $this->user->refresh()->password));
-    }
-
-    public function testEmptyConfirmationIsRejected(): void
-    {
-        $this->actingAs($this->user)->post(self::URL, $this->data('secret123', ''))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['new_password_confirmation']);
-
-        $this->assertTrue(Hash::check(self::PASSWORD, $this->user->refresh()->password));
+        return [
+            'confirmation of the trimmed new password' => [
+                self::data('secret123 ', 'secret123'),
+                ['new_password_confirmation' => ['The new password confirmation and new password must match.']],
+            ],
+            'no confirmation' => [
+                ['password' => self::PASSWORD, 'new_password' => 'secret123'],
+                ['new_password_confirmation' => ['The new password confirmation field is required.']],
+            ],
+            'empty confirmation' => [
+                self::data('secret123', ''),
+                ['new_password_confirmation' => ['The new password confirmation field is required.']],
+            ],
+            'new password is the same' => [
+                self::data(self::PASSWORD),
+                ['new_password' => ['Current password is the same as new password.']],
+            ],
+            'short new password' => [
+                self::data('12345'),
+                ['new_password' => ['The new password must be at least 6 characters.']],
+            ],
+            'wrong current password' => [
+                ['password' => 'wrong'] + self::data('secret123'),
+                ['password' => ['Current password is incorrect.']],
+            ],
+            'passwords are arrays' => [
+                ['password' => ['a'], 'new_password' => ['a'], 'new_password_confirmation' => ['a']],
+                [
+                    'password' => ['The password must be a string.', 'Current password is incorrect.'],
+                    'new_password' => ['The new password must be a string.', 'The new password must be at least 6 characters.'],
+                ],
+            ],
+        ];
     }
 
     /**
@@ -94,7 +121,7 @@ class ChangePasswordTest extends TestCase
 
         $this->becomeGuest();
         $this->login();
-        $this->post(self::URL, $this->data('secret123'))->assertOk();
+        $this->post(self::URL, self::data('secret123'))->assertOk();
 
         $this->becomeGuest();
         $this->withSession($firstBrowser)->call($method, $url, $data)
@@ -118,7 +145,7 @@ class ChangePasswordTest extends TestCase
     {
         $this->login();
         $this->get('/api/me')->assertOk();
-        $this->post(self::URL, $this->data('secret123'))->assertOk();
+        $this->post(self::URL, self::data('secret123'))->assertOk();
 
         // the next request reads the user from the session again
         $this->app->make('auth')->forgetGuards();
@@ -134,7 +161,7 @@ class ChangePasswordTest extends TestCase
     /**
      * @return array<string, string>
      */
-    private function data(string $newPassword, ?string $confirmation = null): array
+    private static function data(string $newPassword, ?string $confirmation = null): array
     {
         return [
             'password' => self::PASSWORD,

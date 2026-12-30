@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Services;
+namespace Tests\Unit\Services\QueueMessage;
 
 use App\Jobs\MessagesDeleteFromIndex;
 use App\Services\QueueMessage\BrokerQueue;

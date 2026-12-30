@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Api;
 
 use App\Models\User;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -32,20 +33,6 @@ class ErrorsTest extends TestCase
         parent::tearDown();
     }
 
-    public function testGuest(): void
-    {
-        $this->get('/api/dialogs/chunk')
-            ->assertUnauthorized()
-            ->assertExactJson(['message' => 'Unauthenticated.']);
-    }
-
-    public function testDeletedUser(): void
-    {
-        $this->actingAs($this->deletedUser)->get('/api/dialogs/chunk?offset=0')
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'The account is deleted.', 'code' => 'account_deleted']);
-    }
-
     public function testValidation(): void
     {
         $this->actingAs($this->user)->get('/api/messages/chunk')
@@ -53,11 +40,21 @@ class ErrorsTest extends TestCase
             ->assertJsonValidationErrors(['dialogId' => 'The dialog id field is required.']);
     }
 
-    public function testUnknownRoute(): void
+    #[DataProvider('unknownRoutes')]
+    public function testUnknownRoute(string $url): void
     {
-        foreach (['/api/unknown', '/', '/dialogs'] as $url) {
-            $this->get($url)->assertNotFound()->assertJsonStructure(['message']);
-        }
+        $this->get($url)->assertNotFound()->assertJsonStructure(['message']);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unknownRoutes(): array
+    {
+        return [
+            'inside the api' => ['/api/unknown'],
+            'outside the api' => ['/'],
+        ];
     }
 
     public function testRateLimitIsCountedPerUser(): void

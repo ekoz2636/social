@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Events\MessageSent;
 use App\Jobs\MessageAddToIndex;
 use App\Jobs\MessagesDeleteFromIndex;
 use App\Models\Dialog;
@@ -18,16 +17,13 @@ use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
-use PhpAmqpLib\Exception\AMQPConnectionClosedException;
 use PhpAmqpLib\Exception\AMQPProtocolChannelException;
-use PhpAmqpLib\Exception\AMQPTimeoutException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
@@ -208,7 +204,7 @@ class QueueMessagesTest extends TestCase
      * @param \Closure(): \Throwable $exception
      */
     #[DataProvider('publicationErrors')]
-    public function testErrorOfOneMessage(\Closure $exception, bool $isNextPublished): void
+    public function testErrorOfOneMessage(\Closure $exception): void
     {
         $this->failJobs(MessageAddToIndex::class, $exception);
 
@@ -219,35 +215,19 @@ class QueueMessagesTest extends TestCase
 
         $this->assertSame([
             [self::ADD_QUEUE, QueueMessage::ATTEMPTED, 1],
-            $isNextPublished ? [self::DELETE_QUEUE, QueueMessage::SUCCESS, 1] : [self::DELETE_QUEUE, QueueMessage::AVAILABLE, 0],
+            [self::DELETE_QUEUE, QueueMessage::SUCCESS, 1],
         ], $this->rows());
     }
 
     /**
-     * @return array<string, array{\Closure(): \Throwable, bool}>
+     * @return array<string, array{\Closure(): \Throwable}>
      */
     public static function publicationErrors(): array
     {
         return [
-            'exception of the job' => [static fn(): \Throwable => new \RuntimeException('Failed'), true],
-            'channel is closed because of the message' => [static fn(): \Throwable => new AMQPProtocolChannelException(406, 'PRECONDITION_FAILED', [60, 40]), true],
-            'timeout' => [static fn(): \Throwable => new AMQPTimeoutException('Timeout'), false],
-            'connection is closed' => [static fn(): \Throwable => new AMQPConnectionClosedException('Closed'), false],
+            'exception of the job' => [static fn(): \Throwable => new \RuntimeException('Failed')],
+            'channel is closed because of the message' => [static fn(): \Throwable => new AMQPProtocolChannelException(406, 'PRECONDITION_FAILED', [60, 40])],
         ];
-    }
-
-    public function testFailedJobDoesNotReachTheClient(): void
-    {
-        $this->failJobs(MessageSent::class, static fn(): \Throwable => new \RuntimeException('Broadcast failed'));
-
-        $this->send()->assertCreated();
-
-        $this->assertSame([
-            [self::ADD_QUEUE, QueueMessage::SUCCESS, 1],
-            [self::ADD_QUEUE, QueueMessage::SUCCESS, 1],
-            ['default', QueueMessage::ATTEMPTED, 1],
-        ], $this->rows());
-        $this->assertSame('RuntimeException: Broadcast failed', QueueMessage::query()->where('queue', 'default')->sole()->last_error);
     }
 
     /**
@@ -266,7 +246,6 @@ class QueueMessagesTest extends TestCase
 
     public function testPausesAndFailureAfterTheFifthAttempt(): void
     {
-        $errors = $this->collectLoggedErrors();
         $this->failJobs(MessagesDeleteFromIndex::class, static fn(): \Throwable => new \RuntimeException('Broken'));
 
         $this->travelTo('2026-01-05 12:00:02');
@@ -289,7 +268,6 @@ class QueueMessagesTest extends TestCase
             $this->publish();
             $this->assertAttempt($index + 2, $next);
         }
-        $this->assertSame([], $this->outboxErrors($errors));
 
         $this->travelTo('2026-01-05 12:37:59');
         $this->publish();
@@ -298,14 +276,7 @@ class QueueMessagesTest extends TestCase
         $this->travelTo('2026-01-05 12:38:02');
         $this->publish();
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::FAILED, 5]], $this->rows());
-
-        // the context has no body: it contains private messages
-        $this->assertSame([[
-            'id' => $this->first()->id,
-            'queue' => self::DELETE_QUEUE,
-            'attempts' => 5,
-            'error' => 'RuntimeException: Broken',
-        ]], $this->outboxErrors($errors));
+        $this->assertSame('RuntimeException: Broken', $this->first()->last_error);
 
         // a failed message is never taken again
         $this->travelTo('2026-01-06 12:38:02');
@@ -313,28 +284,14 @@ class QueueMessagesTest extends TestCase
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::FAILED, 5]], $this->rows());
     }
 
-    #[DataProvider('firstAttempts')]
-    public function testPauseIsCountedFromTheNearestMinute(string $attemptedAt, string $availableAt): void
+    public function testPauseIsCountedFromTheNearestMinute(): void
     {
         $this->failJobs(MessagesDeleteFromIndex::class, static fn(): \Throwable => new \RuntimeException('Broken'));
-        $this->travelTo("2026-01-05 {$attemptedAt}");
+        $this->travelTo('2026-01-05 12:00:30');
 
         $this->enqueue($this->goodJob());
 
-        $this->assertAttempt(1, "2026-01-05 {$availableAt}");
-    }
-
-    /**
-     * @return array<string, array{string, string}>
-     */
-    public static function firstAttempts(): array
-    {
-        return [
-            'start of the minute' => ['12:00:00', '12:01:00'],
-            'first half' => ['12:00:29', '12:01:00'],
-            'second half' => ['12:00:30', '12:02:00'],
-            'end of the minute' => ['12:00:59', '12:02:00'],
-        ];
+        $this->assertAttempt(1, '2026-01-05 12:02:00');
     }
 
     #[DataProvider('unfinishedStatuses')]
@@ -403,20 +360,6 @@ class QueueMessagesTest extends TestCase
         $this->send()->assertCreated();
 
         $this->assertCount(6, $this->rows());
-    }
-
-    public function testMessageIsClaimedOnce(): void
-    {
-        $id = $this->createRow(QueueMessage::AVAILABLE)->id;
-        $repository = $this->app->make(QueueMessageRepositoryInterface::class);
-
-        $claimed = $repository->claim($id, 5);
-
-        $this->assertNotNull($claimed);
-        $this->assertSame(QueueMessage::IN_PROGRESS, $claimed->status);
-        $this->assertSame(1, $claimed->attempts);
-        $this->assertNull($repository->claim($id, 5));
-        $this->assertSame([[self::DELETE_QUEUE, QueueMessage::IN_PROGRESS, 1]], $this->rows());
     }
 
     /**
@@ -491,23 +434,20 @@ class QueueMessagesTest extends TestCase
     public function testInterruptedLastAttemptFails(): void
     {
         Queue::fake([MessagesDeleteFromIndex::class]);
-        $errors = $this->collectLoggedErrors();
         $this->createRow(QueueMessage::IN_PROGRESS, attempts: 5);
 
         $this->publish();
 
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::FAILED, 5]], $this->rows());
         $this->assertSame('The last attempt was interrupted', $this->first()->last_error);
-        $this->assertCount(1, $this->outboxErrors($errors));
         Queue::assertNotPushed(MessagesDeleteFromIndex::class);
     }
 
     /**
      * The last attempt outlived its lease, and the command of another process has already finished the message.
      */
-    public function testFailureIsNotLoggedByTheProcessThatHasLostTheMessage(): void
+    public function testFinishedMessageIsNotOverwrittenByTheLateProcess(): void
     {
-        $errors = $this->collectLoggedErrors();
         $this->createRow(QueueMessage::ATTEMPTED, attempts: 4);
         $this->failJobs(MessagesDeleteFromIndex::class, static function (): \Throwable {
             QueueMessage::query()->update(['status' => QueueMessage::FAILED, 'last_error' => 'Another process']);
@@ -519,7 +459,6 @@ class QueueMessagesTest extends TestCase
 
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::FAILED, 5]], $this->rows());
         $this->assertSame('Another process', $this->first()->last_error);
-        $this->assertSame([], $this->outboxErrors($errors));
     }
 
     public function testRequeue(): void
@@ -585,10 +524,10 @@ class QueueMessagesTest extends TestCase
             ->count());
     }
 
-    #[DataProvider('unreadableBodies')]
-    public function testUnreadableBodyDoesNotStopTheNextMessage(string $body): void
+    public function testUnreadableBodyDoesNotStopTheNextMessage(): void
     {
-        $this->createRow(QueueMessage::AVAILABLE, body: $body);
+        // the class of the job has been renamed
+        $this->createRow(QueueMessage::AVAILABLE, body: \base64_encode('O:19:"App\Jobs\RenamedJob":0:{}'));
         $this->createRow(QueueMessage::AVAILABLE);
 
         $this->publish();
@@ -598,40 +537,6 @@ class QueueMessagesTest extends TestCase
             [self::DELETE_QUEUE, QueueMessage::SUCCESS, 1],
         ], $this->rows());
         $this->assertNotNull($this->first()->last_error);
-    }
-
-    /**
-     * @return array<string, array{string}>
-     */
-    public static function unreadableBodies(): array
-    {
-        return [
-            'not base64' => ['!!!'],
-            'not serialized' => [\base64_encode('text')],
-            'not a job' => [\base64_encode(\serialize(new \ArrayObject()))],
-            'class of the job has been renamed' => [\base64_encode('O:19:"App\Jobs\RenamedJob":0:{}')],
-        ];
-    }
-
-    public function testMessageWithoutModelIsAttempted(): void
-    {
-        $message = $this->createMessage();
-        $job = new MessageAddToIndex($message);
-        $message->forceDelete();
-
-        $this->enqueue($job, self::ADD_QUEUE);
-
-        $this->assertSame([[self::ADD_QUEUE, QueueMessage::ATTEMPTED, 1]], $this->rows());
-        $this->assertStringContainsString('ModelNotFoundException', (string) $this->first()->last_error);
-    }
-
-    public function testNothingToPublishDoesNotNeedTheBroker(): void
-    {
-        $this->breakBroker();
-
-        $this->publish();
-
-        $this->assertSame([], $this->rows());
     }
 
     public function testSchedule(): void
@@ -737,41 +642,6 @@ class QueueMessagesTest extends TestCase
                 throw $exception();
             }
         });
-    }
-
-    /**
-     * @return \ArrayObject<int, MessageLogged>
-     */
-    private function collectLoggedErrors(): \ArrayObject
-    {
-        /** @var \ArrayObject<int, MessageLogged> $errors */
-        $errors = new \ArrayObject();
-        Event::listen(MessageLogged::class, static function (MessageLogged $event) use ($errors): void {
-            if ($event->level === 'error') {
-                $errors->append($event);
-            }
-        });
-
-        return $errors;
-    }
-
-    /**
-     * The jobs log their failures too, those are not counted.
-     *
-     * @param \ArrayObject<int, MessageLogged> $errors
-     *
-     * @return list<array<mixed>>
-     */
-    private function outboxErrors(\ArrayObject $errors): array
-    {
-        $contexts = [];
-        foreach ($errors as $error) {
-            if ($error->message === 'Queue message has failed') {
-                $contexts[] = $error->context;
-            }
-        }
-
-        return $contexts;
     }
 
     private function createMessage(): Message

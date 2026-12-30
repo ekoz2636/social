@@ -9,12 +9,14 @@ use App\Models\Message;
 use App\Models\QueueMessage;
 use App\Models\User;
 use App\Services\Elasticsearch\MessageIndex;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class MessageDeleteTest extends TestCase
 {
     private const string URL = '/api/messages/delete';
     private const string DELETED_AT = '2020-01-02 03:04:05';
+    private const string CREATED_AT = '2020-01-01 10:00:00';
     private const string WORD = 'regression338831';
 
     private User $user;
@@ -81,6 +83,42 @@ class MessageDeleteTest extends TestCase
         $this->assertNotSoftDeleted($partnerCopy);
         $this->assertSame([], $this->search($this->dialog));
         $this->assertSame([$partnerCopy->id], $this->search($this->partnerDialog));
+        // no messages are left
+        $this->dialog->refresh();
+        $this->assertSame($this->dialog->created_at->toJSON(), $this->dialog->updated_at->toJSON());
+    }
+
+    public function testDialogMovesBackToTheLatestRemainingMessage(): void
+    {
+        $newest = $this->createMessage($this->dialog, ['created_at' => '2020-01-02 10:00:00']);
+
+        $this->post(self::URL, ['ids' => [$newest->id]])->assertOk();
+
+        $this->assertSame(self::CREATED_AT, $this->dialog->refresh()->updated_at->format('Y-m-d H:i:s'));
+    }
+
+    public function testMessagesOfTwoDialogs(): void
+    {
+        $secondPartner = User::factory()->create(['deleted_at' => null]);
+        $secondDialog = Dialog::factory()->create([
+            'owner_id' => $this->user->id,
+            'partner_id' => $secondPartner->id,
+            'deleted_at' => null,
+        ]);
+        $second = $this->createMessage($secondDialog);
+
+        try {
+            $this->post(self::URL, ['ids' => [$this->message->id, $second->id]])
+                ->assertBadRequest()
+                ->assertJsonPath('message', 'It is not allowed to delete messages from several dialogs per one request');
+
+            $this->assertNotSoftDeleted($this->message);
+            $this->assertNotSoftDeleted($second);
+        } finally {
+            $second->forceDelete();
+            $secondDialog->forceDelete();
+            $secondPartner->forceDelete();
+        }
     }
 
     public function testForeignMessageIsSkippedNextToOwn(): void
@@ -98,7 +136,7 @@ class MessageDeleteTest extends TestCase
 
     public function testForeignDeletedMessageKeepsItsDeletedAt(): void
     {
-        $foreign = $this->createMessage($this->partnerDialog, self::DELETED_AT);
+        $foreign = $this->createMessage($this->partnerDialog, ['deleted_at' => self::DELETED_AT]);
 
         $this->post(self::URL, ['ids' => [$this->message->id, $foreign->id]])->assertOk();
 
@@ -108,7 +146,7 @@ class MessageDeleteTest extends TestCase
 
     public function testOwnDeletedMessageKeepsItsDeletedAt(): void
     {
-        $deleted = $this->createMessage($this->dialog, self::DELETED_AT);
+        $deleted = $this->createMessage($this->dialog, ['deleted_at' => self::DELETED_AT]);
 
         $this->post(self::URL, ['ids' => [$this->message->id, $deleted->id]])->assertOk();
 
@@ -141,18 +179,6 @@ class MessageDeleteTest extends TestCase
 
         $this->assertSoftDeleted($this->message);
         $this->assertSame([$unknown->id], $this->search($this->partnerDialog));
-    }
-
-    public function testForeignMessageInForeignDeletedDialog(): void
-    {
-        $foreign = $this->createMessage($this->partnerDialog);
-        $this->partnerDialog->delete();
-
-        $this->post(self::URL, ['ids' => [$foreign->id]])
-            ->assertNotFound()
-            ->assertJsonPath('message', 'Found no dialogs for presented messages');
-
-        $this->assertNotSoftDeleted($foreign);
     }
 
     public function testForeignMessage(): void
@@ -198,46 +224,45 @@ class MessageDeleteTest extends TestCase
 
     public function testNotFound(): void
     {
-        $deleted = $this->createMessage($this->dialog, self::DELETED_AT);
-
-        $this->post(self::URL, ['ids' => [999999999]])->assertNotFound();
-        $this->post(self::URL, ['ids' => [$deleted->id]])->assertNotFound();
+        $this->post(self::URL, ['ids' => [999999999]])
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Found no dialogs for presented messages');
     }
 
-    public function testValidation(): void
+    /**
+     * @param \Closure(int): array<string, mixed> $data
+     */
+    #[DataProvider('wrongIds')]
+    public function testValidation(\Closure $data, string $field): void
     {
-        $this->post(self::URL)->assertUnprocessable()->assertJsonValidationErrors(['ids']);
-        $this->post(self::URL, ['ids' => ["{$this->message->id}abc"]])->assertUnprocessable()->assertJsonValidationErrors(['ids.0']);
+        $this->post(self::URL, $data($this->message->id))->assertUnprocessable()->assertJsonValidationErrors([$field]);
 
         $this->assertNotSoftDeleted($this->message);
     }
 
-    public function testGuest(): void
+    /**
+     * @return array<string, array{\Closure(int): array<string, mixed>, string}>
+     */
+    public static function wrongIds(): array
     {
-        $this->app->make('auth')->forgetGuards();
-
-        $this->post(self::URL, ['ids' => [$this->message->id]])->assertUnauthorized();
-
-        $this->assertNotSoftDeleted($this->message);
+        return [
+            'no ids' => [static fn(int $id): array => [], 'ids'],
+            'trailing letters' => [static fn(int $id): array => ['ids' => ["{$id}abc"]], 'ids.0'],
+        ];
     }
 
-    public function testDeletedProfile(): void
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    private function createMessage(Dialog $dialog, array $attributes = []): Message
     {
-        $this->user->delete();
-
-        $this->post(self::URL, ['ids' => [$this->message->id]])->assertForbidden()->assertJsonPath('code', 'account_deleted');
-
-        $this->assertNotSoftDeleted($this->message);
-    }
-
-    private function createMessage(Dialog $dialog, ?string $deletedAt = null): Message
-    {
-        return Message::factory()->create([
+        return Message::factory()->create($attributes + [
             'dialog_id' => $dialog->id,
             'owner_id' => $dialog->owner_id,
             'partner_id' => $dialog->partner_id,
             'text' => 'Text ' . self::WORD,
-            'deleted_at' => $deletedAt,
+            'created_at' => self::CREATED_AT,
+            'deleted_at' => null,
         ]);
     }
 

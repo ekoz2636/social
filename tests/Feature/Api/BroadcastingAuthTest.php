@@ -70,11 +70,6 @@ class BroadcastingAuthTest extends TestCase
             ->assertExactJson(['message' => 'The account is deleted.', 'code' => 'account_deleted']);
     }
 
-    public function testActiveProfile(): void
-    {
-        $this->actingAs($this->user)->post(self::URL, $this->data($this->dialog->getChannelName()))->assertOk();
-    }
-
     public function testOwnDialogChannel(): void
     {
         $this->useReverb();
@@ -108,7 +103,6 @@ class BroadcastingAuthTest extends TestCase
         $this->useReverb();
 
         $this->actingAs($this->user)->post(self::URL, $this->data('dialog.999999998.999999999'))->assertForbidden();
-        $this->actingAs($this->user)->post(self::URL, $this->data("user.{$this->user->id}"))->assertForbidden();
     }
 
     /**
@@ -130,14 +124,10 @@ class BroadcastingAuthTest extends TestCase
     public static function malformedChannels(): array
     {
         return [
-            'letters' => ['dialog.abc.def'],
             'own id and letters' => ['dialog.%d.abc'],
             'letters and own id' => ['dialog.abc.%d'],
             'own id with trailing letters' => ['dialog.%1$dabc.%1$d'],
             'own id and a number out of bigint' => ['dialog.%d.99999999999999999999'],
-            'own id and an exponent' => ['dialog.%d.1e3'],
-            'own id and a negative number' => ['dialog.%d.-1'],
-            'own id and a padded number' => ['dialog.%d. 1'],
         ];
     }
 

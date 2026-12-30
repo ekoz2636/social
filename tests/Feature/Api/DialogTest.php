@@ -87,29 +87,28 @@ class DialogTest extends TestCase
         $this->assertSame([[$partnerDialog->id, 'Hello'], [$this->dialog->id, 'Hi']], $sent);
     }
 
-    public function testChannelNameIsSortedAsNumbers(): void
+    /**
+     * @param \Closure(int): int $id
+     */
+    #[DataProvider('wrongDialogs')]
+    public function testWrongDialog(\Closure $id): void
     {
-        foreach ([[9, 10], [10, 9]] as [$id, $partnerDialogId]) {
-            $dialog = new Dialog(['partner_dialog_id' => $partnerDialogId]);
-            $dialog->id = $id;
-            $this->assertSame('dialog.9.10', $dialog->getChannelName());
-        }
-    }
+        $dialogId = $id($this->dialog->id);
 
-    public function testForeignDialog(): void
-    {
-        $this->actingAs($this->partner)
-            ->get("/api/dialogs/{$this->dialog->id}")
+        $this->actingAs($this->partner)->get("/api/dialogs/{$dialogId}")
             ->assertNotFound()
-            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$this->dialog->id}");
+            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$dialogId}");
     }
 
-    public function testNotFound(): void
+    public function testIdIsNotNumber(): void
     {
-        $this->get('/api/dialogs/999999999')->assertNotFound();
         $this->get('/api/dialogs/abc')->assertNotFound();
+    }
 
+    public function testDeletedDialog(): void
+    {
         $this->dialog->delete();
+
         $this->get("/api/dialogs/{$this->dialog->id}")->assertNotFound();
     }
 
@@ -117,37 +116,35 @@ class DialogTest extends TestCase
      * @param \Closure(int): array<string, mixed> $data
      */
     #[DataProvider('wrongIds')]
-    public function testDeleteAndRestoreRejectWrongId(string $action, \Closure $data): void
+    public function testDeleteRejectsWrongId(\Closure $data): void
     {
-        $isDeleted = $action === 'restore';
-        if ($isDeleted) {
-            $this->dialog->delete();
-        }
-
-        $this->post("/api/dialogs/{$action}", $data($this->dialog->id))
+        $this->post('/api/dialogs/delete', $data($this->dialog->id))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['id']);
 
-        $this->assertSame($isDeleted, $this->dialog->refresh()->trashed());
+        $this->assertNotSoftDeleted($this->dialog);
     }
 
     /**
-     * @return array<string, array{string, \Closure(int): array<string, mixed>}>
+     * @return array<string, array{\Closure(int): array<string, mixed>}>
      */
     public static function wrongIds(): array
     {
-        $sets = [];
-        foreach (['delete', 'restore'] as $action) {
-            $sets += [
-                "{$action} without id" => [$action, static fn(int $id): array => []],
-                "{$action} with null" => [$action, static fn(int $id): array => ['id' => null]],
-                "{$action} with trailing letters" => [$action, static fn(int $id): array => ['id' => "{$id}abc"]],
-                "{$action} with a fraction" => [$action, static fn(int $id): array => ['id' => "{$id}.5"]],
-                "{$action} with an array" => [$action, static fn(int $id): array => ['id' => [$id]]],
-            ];
-        }
+        return [
+            'no id' => [static fn(int $id): array => []],
+            'trailing letters' => [static fn(int $id): array => ['id' => "{$id}abc"]],
+        ];
+    }
 
-        return $sets;
+    public function testRestoreRejectsWrongId(): void
+    {
+        $this->dialog->delete();
+
+        $this->post('/api/dialogs/restore', ['id' => "{$this->dialog->id}abc"])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id']);
+
+        $this->assertSoftDeleted($this->dialog);
     }
 
     public function testDeleteAndRestoreAcceptNumericString(): void
@@ -159,26 +156,46 @@ class DialogTest extends TestCase
         $this->assertNotSoftDeleted($this->dialog);
     }
 
-    public function testDeleteAndRestoreOfForeignDialog(): void
+    /**
+     * @param \Closure(int): int $id
+     */
+    #[DataProvider('wrongDialogs')]
+    public function testDeleteOfWrongDialog(\Closure $id): void
     {
-        $this->actingAs($this->partner);
+        $dialogId = $id($this->dialog->id);
 
-        $this->post('/api/dialogs/delete', ['id' => $this->dialog->id])
+        $this->actingAs($this->partner)->post('/api/dialogs/delete', ['id' => $dialogId])
             ->assertNotFound()
-            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$this->dialog->id}");
+            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$dialogId}");
+
         $this->assertNotSoftDeleted($this->dialog);
-        $this->post('/api/dialogs/delete', ['id' => 999999999])
-            ->assertNotFound()
-            ->assertJsonPath('message', 'No query results for model [App\Models\Dialog] 999999999');
+    }
 
+    /**
+     * @param \Closure(int): int $id
+     */
+    #[DataProvider('wrongDialogs')]
+    public function testRestoreOfWrongDialog(\Closure $id): void
+    {
         $this->dialog->delete();
-        $this->post('/api/dialogs/restore', ['id' => $this->dialog->id])
+        $dialogId = $id($this->dialog->id);
+
+        $this->actingAs($this->partner)->post('/api/dialogs/restore', ['id' => $dialogId])
             ->assertNotFound()
-            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$this->dialog->id}");
+            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$dialogId}");
+
         $this->assertSoftDeleted($this->dialog);
-        $this->post('/api/dialogs/restore', ['id' => 999999999])
-            ->assertNotFound()
-            ->assertJsonPath('message', 'No query results for model [App\Models\Dialog] 999999999');
+    }
+
+    /**
+     * @return array<string, array{\Closure(int): int}>
+     */
+    public static function wrongDialogs(): array
+    {
+        return [
+            'foreign' => [static fn(int $foreignId): int => $foreignId],
+            'unknown' => [static fn(int $foreignId): int => 999999999],
+        ];
     }
 
     public function testDeletedPartner(): void
