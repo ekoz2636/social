@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Events\MessageSent;
 use App\Jobs\MessageAddToIndex;
 use App\Jobs\MessagesDeleteFromIndex;
 use App\Models\Dialog;
@@ -17,6 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -282,6 +284,29 @@ class QueueMessagesTest extends TestCase
         $this->travelTo('2026-01-06 12:38:02');
         $this->publish();
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::FAILED, 5]], $this->rows());
+    }
+
+    public function testLogOfTheFailureHasNoTextOfTheMessage(): void
+    {
+        $this->failJobs(MessageSent::class, static fn(): \Throwable => new \RuntimeException('Broken'));
+        $this->send()->assertCreated();
+        $row = QueueMessage::query()->where('queue', 'default')->sole();
+        $this->assertStringContainsString(self::WORD, (string) \base64_decode($row->body, true));
+        $row->update(['attempts' => 4, 'available_at' => Carbon::now()->format('Y-m-d H:i:s')]);
+        $contexts = [];
+        Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$contexts): void {
+            if ($event->message === 'Queue message has failed') {
+                $contexts[] = $event->context;
+            }
+        });
+
+        $this->publish();
+
+        $this->assertCount(1, $contexts);
+        $context = \json_encode($contexts[0], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $this->assertStringNotContainsString(self::WORD, $context);
+        // the text is readable in the encoded body too
+        $this->assertStringNotContainsString($row->body, $context);
     }
 
     public function testPauseIsCountedFromTheNearestMinute(): void
