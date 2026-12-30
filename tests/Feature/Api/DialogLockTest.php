@@ -21,7 +21,7 @@ use Tests\TestCase;
  * Two processes cannot be raced here, so a second connection plays the parallel request
  * at the exact statement where the first one used to be vulnerable.
  */
-class MessageSendLockTest extends TestCase
+class DialogLockTest extends TestCase
 {
     private const string SECOND_CONNECTION = 'second';
     private const string LOCK_NOT_AVAILABLE = '55P03';
@@ -73,14 +73,10 @@ class MessageSendLockTest extends TestCase
      * Opposite sends write the two rows in opposite order; one lock statement in id order rules the deadlock out.
      */
     #[DataProvider('senders')]
-    public function testBothDialogsAreLockedBeforeMessagesAreWritten(bool $isSentByOwner, bool $isPartnerCopyDeleted): void
+    public function testBothDialogsAreLockedBeforeMessagesAreWritten(bool $isSentByOwner, ?string $partnerCopyDeletedAt): void
     {
-        $partnerDialog = $this->createPartnerDialog();
+        $partnerDialog = $this->createPartnerDialog($partnerCopyDeletedAt);
         $senderDialog = $isSentByOwner ? $this->dialog : $partnerDialog;
-        $receiverDialog = $isSentByOwner ? $partnerDialog : $this->dialog;
-        if ($isPartnerCopyDeleted) {
-            $receiverDialog->delete();
-        }
 
         $lockStatements = [];
         $isLocked = null;
@@ -109,14 +105,14 @@ class MessageSendLockTest extends TestCase
     }
 
     /**
-     * @return array<string, array{bool, bool}>
+     * @return array<string, array{bool, string|null}>
      */
     public static function senders(): array
     {
         return [
-            'owner sends' => [true, false],
-            'partner sends' => [false, false],
-            'receiver has deleted the dialog' => [true, true],
+            'owner sends' => [true, null],
+            'partner sends' => [false, null],
+            'receiver has deleted the dialog' => [true, '2026-01-05 12:00:00'],
         ];
     }
 
@@ -167,15 +163,40 @@ class MessageSendLockTest extends TestCase
     }
 
     /**
+     * A message sent between the delete and the recount of updated_at would lose its updated_at.
+     */
+    public function testDialogIsLockedBeforeMessagesAreDeleted(): void
+    {
+        $message = Message::factory()->create([
+            'dialog_id' => $this->dialog->id,
+            'owner_id' => $this->user->id,
+            'partner_id' => $this->partner->id,
+            'deleted_at' => null,
+        ]);
+        $isLocked = null;
+        DB::connection()->beforeExecuting(function (string $query) use (&$isLocked): void {
+            if (\str_starts_with($query, 'update "messages"')) {
+                $isLocked ??= $this->isLocked($this->dialog->id);
+            }
+        });
+
+        $this->actingAs($this->user)->post('/api/messages/delete', ['ids' => [$message->id]])->assertOk();
+
+        $this->assertTrue($isLocked);
+        $this->assertSoftDeleted($message);
+        $this->assertFalse($this->isLocked($this->dialog->id));
+    }
+
+    /**
      * Written through the second connection: this is what a parallel request commits on its own.
      */
-    private function createPartnerDialog(): Dialog
+    private function createPartnerDialog(?string $deletedAt = null): Dialog
     {
         $partnerDialog = Dialog::factory()->make([
             'owner_id' => $this->partner->id,
             'partner_id' => $this->user->id,
             'partner_dialog_id' => $this->dialog->id,
-            'deleted_at' => null,
+            'deleted_at' => $deletedAt,
         ]);
         $partnerDialog->setConnection(self::SECOND_CONNECTION)->save();
         $this->second->table('dialogs')->where('id', $this->dialog->id)->update(['partner_dialog_id' => $partnerDialog->id]);

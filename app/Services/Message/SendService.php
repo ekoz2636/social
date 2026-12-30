@@ -11,7 +11,6 @@ use App\Models\Message;
 use App\Repositories\Dialog\DialogRepositoryInterface;
 use App\Repositories\Message\MessageRepositoryInterface;
 use Carbon\Carbon;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class SendService
 {
@@ -28,10 +27,9 @@ class SendService
     public function send(int $userId, int $dialogId, string $text): SentMessagesDto
     {
         /** @var Dialog $dialog */
-        $dialog = Dialog::query()->findOrFail($dialogId, ['id', 'owner_id', 'partner_id', 'partner_dialog_id']);
-        if ($userId !== $dialog->owner_id) {
-            throw new AccessDeniedHttpException('You are not allowed to send messages here');
-        }
+        $dialog = Dialog::query()
+            ->where('owner_id', $userId)
+            ->findOrFail($dialogId, ['id', 'owner_id', 'partner_id', 'partner_dialog_id']);
 
         $addMessageDialogDto = AddMessageDialogDto::createFromModel($this->lockDialogs($dialog));
         $addPartnerMessageDialogDto = $this->getPartnerDto($addMessageDialogDto);
@@ -47,8 +45,7 @@ class SendService
     }
 
     /**
-     * Locks both copies of the dialog before anything is written. Opposite sends update the two rows
-     * in opposite order and would deadlock; parallel first sends would both create the partner dialog.
+     * Locks both copies in id order: parallel sends would deadlock or create two partner dialogs.
      *
      * @return Dialog the sender's dialog as it is after the lock has been taken
      */
@@ -62,8 +59,7 @@ class SendService
         $lockedDialog = $this->dialogRepository->lockForUpdate($ids)->get($dialog->id)
             ?? throw new \LogicException("Dialog {$dialog->id} disappeared while it was being locked");
 
-        // a parallel request created the partner dialog while this one was waiting for the lock;
-        // that row is newer, so its id is greater and the lock order is kept
+        // created by a parallel request while this one waited; its id is greater, so the lock order is kept
         if ($dialog->partner_dialog_id === null && $lockedDialog->partner_dialog_id !== null) {
             $this->dialogRepository->lockForUpdate([$lockedDialog->partner_dialog_id]);
         }

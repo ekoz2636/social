@@ -6,22 +6,10 @@ namespace App\Http\Requests\User;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * @property string $firstName
- * @property string $lastName
- * @property string $email
- * @property string $password
- * @property string $day_of_birth
- * @property string $month_of_birth
- * @property string $year_of_birth
- */
 class RegisterRequest extends FormRequest
 {
     use HasDateOfBirth;
 
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
@@ -55,5 +43,25 @@ class RegisterRequest extends FormRequest
             /** @var int|null */
             'yearOfBirth' => ['nullable'],
         ];
+    }
+
+    public function getEmail(): string
+    {
+        return $this->string('email')->toString();
+    }
+
+    public function getPassword(): string
+    {
+        return $this->string('password')->toString();
+    }
+
+    public function getFirstName(): string
+    {
+        return $this->string('firstName')->toString();
+    }
+
+    public function getLastName(): string
+    {
+        return $this->string('lastName')->toString();
     }
 }

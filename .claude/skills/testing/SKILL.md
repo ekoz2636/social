@@ -86,7 +86,7 @@ class DialogTest extends TestCase
 
     public function testForeignDialog(): void
     {
-        $this->actingAs($this->partner)->get("/api/dialogs/{$this->dialog->id}")->assertForbidden();
+        $this->actingAs($this->partner)->get("/api/dialogs/{$this->dialog->id}")->assertNotFound();
     }
 }
 ```
@@ -111,7 +111,7 @@ class DialogTest extends TestCase
 
 ### What to check for an endpoint
 
-Success, 401 for a guest, another user's object (404 in new endpoints, some existing ones answer 403), 404, 422, a deleted profile (`assertForbidden()->assertJsonPath('code', 'account_deleted')`); check both the response and the database state. Send requests without the `Accept` header.
+Success, 401 for a guest, another user's object and a missing one (404 with the same message), 422, a deleted profile (`assertForbidden()->assertJsonPath('code', 'account_deleted')`); check both the response and the database state. Send requests without the `Accept` header.
 
 Beyond this set: one branch — one case, `.claude/rules/php/tests.yaml`.
 

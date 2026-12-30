@@ -13,7 +13,7 @@ interface MessageRepositoryInterface
     /**
      * @return Collection<int, Message>
      */
-    public function searchInDialog(string $text, int $dialogId, int $offset, int $sort = SORT_DESC): Collection;
+    public function searchInDialog(string $text, int $dialogId, int $offset): Collection;
 
     /**
      * @return Collection<int, Message>

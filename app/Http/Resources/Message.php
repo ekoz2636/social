@@ -21,7 +21,7 @@ class Message extends AbstractResource
 
         return [
             'id' => $message->id,
-            'type' => (bool) $message->type,
+            'type' => $message->type,
             'text' => $message->text,
             'readAt' => $message->read_at,
             'createdAt' => $message->created_at,

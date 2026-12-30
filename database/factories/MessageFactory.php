@@ -6,7 +6,6 @@ namespace Database\Factories;
 
 use App\Models\Message;
 use App\Models\User;
-use App\Utils\Randomize;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,7 +17,6 @@ class MessageFactory extends Factory
 
     public function definition(): array
     {
-        $randomize = new Randomize();
         /** @var User $owner */
         $owner = User::withTrashed()->firstOrFail();
         /** @var User $partner */
@@ -32,7 +30,7 @@ class MessageFactory extends Factory
             'type' => $this->faker->boolean,
             'created_at' => $createdAt,
             'updated_at' => $this->faker->dateTimeBetween($createdAt),
-            'deleted_at' => $randomize->randWithProbability(0.2) ? $this->faker->dateTimeBetween($createdAt) : null,
+            'deleted_at' => $this->faker->boolean(20) ? $this->faker->dateTimeBetween($createdAt) : null,
         ];
     }
 }

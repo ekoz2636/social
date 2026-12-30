@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\Storage;
 
 class UserRepository implements UserRepositoryInterface
 {
-    public function save(User $user, SaveDto $saveDto): User
+    public function save(int $userId, SaveDto $saveDto): User
     {
+        $user = User::query()->findOrFail($userId);
         $user->first_name = $saveDto->getFirstname();
         $user->last_name = $saveDto->getLastname();
         $user->about = $saveDto->getAbout();
@@ -36,16 +37,18 @@ class UserRepository implements UserRepositoryInterface
         return $user;
     }
 
-    public function changePassword(User $user, string $password): User
+    public function changePassword(int $userId, string $password): User
     {
+        $user = User::query()->findOrFail($userId);
         $user->password = bcrypt($password);
         $user->save();
 
         return $user;
     }
 
-    public function saveSettings(User $user, SettingsSaveDto $settingsSaveDto): User
+    public function saveSettings(int $userId, SettingsSaveDto $settingsSaveDto): User
     {
+        $user = User::query()->findOrFail($userId);
         if ($settingsSaveDto->getEmail() !== null) {
             $user->email = $settingsSaveDto->getEmail();
         }
@@ -56,13 +59,17 @@ class UserRepository implements UserRepositoryInterface
         return $user;
     }
 
-    public function delete(User $user): void
+    public function delete(int $userId): User
     {
+        $user = User::query()->findOrFail($userId);
         $user->delete();
+
+        return $user;
     }
 
-    public function restore(User $user): User
+    public function restore(int $userId): User
     {
+        $user = User::withTrashed()->findOrFail($userId);
         $user->restore();
 
         return $user;

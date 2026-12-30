@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Helpers\User\Avatar;
-use App\Helpers\User\Visibility;
 use Database\Factories\UserFactory;
 use Illuminate\Auth\Authenticatable as AuthenticableTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -86,13 +84,6 @@ class User extends Model implements Authenticatable
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class, 'owner_id');
-    }
-
-    public function fillDefaultAttributes(): void
-    {
-        $this->avatar = Avatar::getDefaultAvatar();
-        $this->about = '';
-        $this->visibility_mode = Visibility::VISIBILITY_VISIBLE;
     }
 
     public function isCurrent(): bool

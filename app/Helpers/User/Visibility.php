@@ -20,40 +20,6 @@ class Visibility
         $this->user = $user;
     }
 
-    /**
-     * @return array<int, string>
-     */
-    public static function getVisibilityOptions(): array
-    {
-        return [
-            self::VISIBILITY_INVISIBLE => 'Invisible',
-            self::VISIBILITY_PRIVATE => 'Private',
-            self::VISIBILITY_VISIBLE => 'Public',
-        ];
-    }
-
-    /**
-     * @return array<int, array<int|string, string|null>>
-     */
-    public static function getVisibilityRules(): array
-    {
-        return [
-            self::VISIBILITY_INVISIBLE => [
-                'first_name',
-                'last_name',
-                'visibility_mode',
-                'deleted_at',
-            ],
-            self::VISIBILITY_PRIVATE => [
-                'avatar' => Avatar::getHiddenAvatar(),
-            ],
-            self::VISIBILITY_VISIBLE => [
-                'date_of_birth' => null,
-                'about' => null,
-            ],
-        ];
-    }
-
     public function getUser(): User
     {
         if ($this->user->isCurrent()) {
@@ -67,7 +33,7 @@ class Visibility
         for ($visMode = self::VISIBILITY_VISIBLE; $visMode > self::VISIBILITY_INVISIBLE; $visMode--) {
             if ($visMode > $this->user->visibility_mode) {
                 foreach (self::getVisibilityRules()[$visMode] as $field => $val) {
-                    $this->user->setAttribute((string) $field, $val);
+                    $this->user->setAttribute($field, $val);
                 }
             }
         }
@@ -77,5 +43,21 @@ class Visibility
         }
 
         return $this->user;
+    }
+
+    /**
+     * @return array<int, array<string, string|null>>
+     */
+    private static function getVisibilityRules(): array
+    {
+        return [
+            self::VISIBILITY_PRIVATE => [
+                'avatar' => Avatar::getHiddenAvatar(),
+            ],
+            self::VISIBILITY_VISIBLE => [
+                'date_of_birth' => null,
+                'about' => null,
+            ],
+        ];
     }
 }

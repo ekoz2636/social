@@ -189,11 +189,11 @@ Runtime-зависимостей фронтенда семь. Весь набо�
 | POST `/api/profile/settings/save` | А | `visibilityMode` (0..2), `email` (после шага 1.6 необязателен) | 200 `{data: User}` | 422 |
 | POST `/api/profile/settings/change-password` | А | `password`, `new_password`, `new_password_confirmation` | 200 `{data: User}` | 422 |
 | GET `/api/dialogs/chunk?offset=` | А | — | 200 `{data: Dialog[], owner: User}` | — |
-| POST `/api/dialogs/delete`, `/api/dialogs/restore` | А | `id` | 200 `{status}` | 403 чужой |
+| POST `/api/dialogs/delete`, `/api/dialogs/restore` | А | `id` | 200 `{status}` | 404 чужой или несуществующий |
 | GET `/api/messages/chunk?dialogId=&offset=` | А | — | 200 `{data: Message[], partner: Partner, owner: Owner}` | 404 чужой или несуществующий диалог |
 | GET `/api/messages/search?dialogId=&text=&offset=` | А | — | то же; при пустом результате только `{data: []}` | — |
-| POST `/api/messages/send` | А | `dialogId`, `text` | 201 `{data: Message}` | 403 чужой, 404 |
-| POST `/api/messages/delete` | А | `ids[]` | 200 `{status}` | 400 сообщения из разных диалогов, 403 чужие |
+| POST `/api/messages/send` | А | `dialogId`, `text` | 201 `{data: Message}` | 404 чужой или несуществующий диалог |
+| POST `/api/messages/delete` | А | `ids[]` | 200 `{status}` | 400 сообщения из разных диалогов, 404 нет ни одного своего |
 
 Добавляется:
 
@@ -207,7 +207,7 @@ Runtime-зависимостей фронтенда семь. Весь набо�
 | GET `/api/profiles/{id}` | А | — | 200 `{data: User, isCurrentUser: boolean}` | 404 | 1.5 |
 | POST `/api/profile/delete` | А | — | 200 `{data: User}` с заполненным `deletedAt` | — | 1.5 |
 | POST `/api/profile/restore` | В | — | 200 `{data: User}` | — | 1.5 |
-| GET `/api/dialogs/{id}` | А | — | 200 `{data: DialogDetails}` | 403 чужой, 404 нет или удалён | 1.7 |
+| GET `/api/dialogs/{id}` | А | — | 200 `{data: DialogDetails}` | 404 чужой, нет или удалён | 1.7 |
 
 Изменения структур:
 - `User` получает `id` и `deletedAt` (`string | null`). Старому клиенту лишние поля не мешают. У удалённого пользователя `avatar` — `/images/deleted.png`, как на старой странице.
@@ -221,8 +221,7 @@ Runtime-зависимостей фронтенда семь. Весь набо�
 |---|---|---|---|
 | 401 | сессии нет или она истекла | `{message}` | кэш `['me']` → гость; закрытый маршрут уводит на `/login?next=…` |
 | 403 с `code: "account_deleted"` | удалённый пользователь зовёт эндпоинт с доступом А | `{message, code}` | перечитать `/api/me`, показать экран удалённого профиля |
-| 403 | чужой диалог или сообщения | `{message}` | страница диалога — экран «нет доступа»; действие — сообщение об ошибке |
-| 404 | нет пользователя или диалога | `{message}` | экран 404; действие — сообщение об ошибке |
+| 404 | нет пользователя, диалога или сообщений, либо они чужие | `{message}` | экран 404; действие — сообщение об ошибке |
 | 419 | CSRF-токен не совпал | `{message}` | `GET /api/csrf-cookie`, повтор запроса один раз; снова 419 — сообщение «страница устарела» |
 | 422 | валидация | `{message, errors: {поле: [..]}}` | все тексты из `errors` — в блок сообщений |
 | 429 | превышен лимит | `{message}`, заголовок `Retry-After` | сообщение об ошибке; автоматического повтора нет |

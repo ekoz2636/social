@@ -11,8 +11,6 @@ use Http\Promise\Promise;
 
 class MessageIndex
 {
-    public const COLUMNS = ['id', 'dialog_id', 'text', 'created_at'];
-
     private const PROPERTIES = [
         'text' => ['type' => 'text', 'analyzer' => 'standard'],
         'dialog_id' => ['type' => 'long'],
@@ -37,10 +35,16 @@ class MessageIndex
     }
 
     /**
-     * @param iterable<Message> $messages
+     * @param int[] $ids
      */
-    public function add(iterable $messages): void
+    public function add(array $ids): void
     {
+        // without the deleted ones: they would take places in the pages of the search
+        $messages = Message::query()
+            ->select(['id', 'dialog_id', 'text', 'created_at'])
+            ->whereIn('id', $ids)
+            ->get();
+
         $body = [];
         foreach ($messages as $message) {
             $body[] = ['index' => ['_id' => (string) $message->id]];
@@ -78,7 +82,7 @@ class MessageIndex
     /**
      * @return int[] ids of the found messages
      */
-    public function search(string $text, int $dialogId, int $offset, int $limit, int $sortCode = SORT_DESC): array
+    public function search(string $text, int $dialogId, int $offset, int $limit): array
     {
         /** @var array{hits: array{hits: list<array{_id: string}>}} $response */
         $response = $this->toArray($this->client->search([
@@ -90,7 +94,7 @@ class MessageIndex
                         'filter' => [['term' => ['dialog_id' => $dialogId]]],
                     ],
                 ],
-                'sort' => ['created_at' => $sortCode === SORT_DESC ? 'desc' : 'asc'],
+                'sort' => ['created_at' => 'desc'],
                 'from' => $offset,
                 'size' => $limit,
                 '_source' => false,

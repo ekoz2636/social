@@ -81,8 +81,7 @@ return [
                 ],
             ],
             'options' => [
-                // seconds; without it a hung broker blocks the process forever. Must not exceed the read timeout (3 by default).
-                // After a timeout the worker exits, see AppServiceProvider::boot()
+                // seconds; without it a hung broker blocks the process; must not exceed the read timeout (3 by default)
                 'channel_rpc_timeout' => 3.0,
                 'ssl_options' => [
                     'cafile' => env('RABBITMQ_SSL_CAFILE', null),

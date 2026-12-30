@@ -17,6 +17,7 @@ rules:
     severity: block
     ask: "Will the case catch a real bug?"
     rule: No tests for getters, constants, DTO, the fact of a subscription, framework settings, or a fake that returns what the test gave it.
+    except: A setting or a passed-through exception whose failure nobody would notice and that stops background work or loses data, like the schedule of queueMessages:publish or the timeout of a RabbitMQ confirmation.
 
   - id: tests.realistic
     severity: block
@@ -49,6 +50,7 @@ rules:
     severity: warn
     ask: "Does the test check that something was written to the log?"
     rule: Check the behaviour or the row in the database.
+    except: A check that private data (text of messages, passwords, cookies) does not get into the log.
 
   - id: tests.unit-path
     severity: warn

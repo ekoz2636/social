@@ -87,7 +87,7 @@ Constructors (promotion + `readonly` or explicit properties), model access (a re
 ### Errors
 
 - There are no custom exception classes and no `try/catch` in `app/` (the only exception is `PublishService::publish()`, see the architecture skill): exceptions reach `app/Exceptions/Handler.php`, and the response is always JSON.
-- Refusing a client — a Symfony exception from the controller or service: `AccessDeniedHttpException`, `NotFoundHttpException`, `BadRequestHttpException`, with the message in English. Missing record — `findOrFail()`; in new code another user's object is also 404, not 403.
+- Refusing a client — a Symfony exception from the controller or service: `NotFoundHttpException`, `BadRequestHttpException`, with the message in English. Missing record — `findOrFail()`; another user's object is also 404, not 403.
 - A violated invariant or an infrastructure failure — `\LogicException`, `\InvalidArgumentException`, `\RuntimeException`.
 - Job: `public int $tries = 5; public int $backoff = 5;`, `failed(\Throwable $exception)` writes `Log::error(…)`.
 

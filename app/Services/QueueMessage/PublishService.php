@@ -34,8 +34,7 @@ class PublishService
                 continue;
             }
 
-            // the only try/catch of the application: the data is already committed, so a failure
-            // of the broker must not reach the client and must not stop the other messages
+            // the data is already committed: a broker failure must not reach the client or stop the other messages
             try {
                 $this->brokerQueue->push($this->restoreJob($queueMessage), $queueMessage->queue);
             } catch (\Throwable $exception) {
@@ -48,7 +47,7 @@ class PublishService
                 continue;
             }
 
-            $this->queueMessageRepository->markSuccess($queueMessage);
+            $this->queueMessageRepository->markSuccess($queueMessage->id, $queueMessage->attempts);
         }
     }
 
@@ -83,16 +82,15 @@ class PublishService
             return;
         }
 
-        // from the nearest minute: the command starts a little later than the minute does, and a pause counted
-        // from the exact time would end just after the run it is meant for
+        // rounded: the command starts a little late and would miss a pause counted from the exact time
         $availableAt = Carbon::now()->roundMinute()->addMinutes($this->getPause($queueMessage->attempts));
-        $this->queueMessageRepository->markAttempted($queueMessage, $error, $availableAt);
+        $this->queueMessageRepository->markAttempted($queueMessage->id, $queueMessage->attempts, $error, $availableAt);
     }
 
     private function fail(QueueMessage $queueMessage, string $error): void
     {
         // another process has the message now, its result is the one to report
-        if (!$this->queueMessageRepository->markFailed($queueMessage, $error)) {
+        if (!$this->queueMessageRepository->markFailed($queueMessage->id, $queueMessage->attempts, $error)) {
             return;
         }
 

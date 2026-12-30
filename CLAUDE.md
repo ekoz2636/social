@@ -49,8 +49,8 @@ Details — `.claude/skills/code-style/SKILL.md`.
 ### Project Conventions
 
 - Input is a FormRequest with typed getters, the response is a Resource; a model is never returned directly from a controller.
-- There are no Policies or gates, `authorize()` is always `true`: every operation on `Dialog` and `Message` checks `owner_id` manually. In new code another user's object gives 404, the same as a missing one; endpoints that answer 403 are changed only by a separate task.
-- New methods of services and repositories accept ids, scalars and DTOs, not models.
+- There are no Policies or gates, `authorize()` is always `true`: every operation on `Dialog` and `Message` checks `owner_id` manually. Another user's object gives 404, the same as a missing one.
+- Services and repositories accept ids, scalars and DTOs, not models.
 - Another user's profile is returned only through `Visibility`; it changes the model in place, so the model must not be saved afterwards.
 - The controller opens the transaction. Jobs and broadcast events are not dispatched directly: `EnqueueService::enqueue()` inside the transaction writes them to `queue_messages`, they are published after the commit, and `queueMessages:publish` (the `scheduler` service, every minute) retries the failed ones.
 - Errors: `app/` has no custom exception classes and no `try/catch`, except the one in `PublishService::publish()`: a broker failure after the commit must not reach the client. A refusal to the client is a Symfony HTTP exception, a broken invariant is `\LogicException`, `\RuntimeException`; the response is always JSON.

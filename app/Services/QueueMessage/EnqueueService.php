@@ -36,8 +36,7 @@ class EnqueueService
         }
 
         $this->ids[] = $id;
-        // registered every time: after a rollback the list keeps old ids, so it does not show whether there is a callback.
-        // The first callback publishes everything, the others get an empty list
+        // registered every time: ids left by a rollback do not mean there is a callback; the first one publishes everything
         DB::afterCommit(function (): void {
             [$ids, $this->ids] = [$this->ids, []];
             $this->publishService->publish($ids);

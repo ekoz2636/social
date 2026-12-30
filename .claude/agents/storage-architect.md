@@ -43,7 +43,7 @@ You do not apply migrations to any DB.
 PostgreSQL 19, Eloquent. Tables `users`, `dialogs`, `messages`, `failed_jobs`. Migrations use the Blueprint DSL, not raw SQL. Types used in the project: `bigIncrements`, `unsignedBigInteger`, `string`, `text`/`longText`, `boolean`, `unsignedSmallInteger`, `date`, `dateTime` (without time zone).
 
 ### Cache
-Redis (predis): DB 0 `default`, 1 `cache`, 2 `session`. There is no application-level data caching: the cache serves request limits and the `ShouldBeUnique` lock.
+Redis (predis): DB 0 `default`, 1 `cache`, 2 `session`. There is no application-level data caching: the cache serves request limits.
 
 ### Queue
 RabbitMQ: queues `default` (broadcast), `messageAddToIndex`, `messagesDeleteFromIndex`. Failed jobs go to the `failed_jobs` table.
@@ -85,7 +85,7 @@ Output: keys/queues/index fields, TTL, pattern, configuration
 8. `UNIQUE(owner_id, partner_id)` in `dialogs` also applies to soft-deleted rows: a deleted dialog is restored.
 9. Add a new column needed in the response to the explicit `select([...])` calls of the repositories and to other queries that list columns — enumerate them for php-developer.
 10. There are no cascades: physical deletion goes messages → dialogs → users.
-11. A field involved in search is changed consistently in `MessageIndex`: `COLUMNS`, `PROPERTIES`, `add()`, `search()`; the existing index will not update itself.
+11. A field involved in search is changed consistently in `MessageIndex`: `PROPERTIES`, `add()`, `search()`; the existing index will not update itself.
 12. A new queue — its name in `EnqueueService::enqueue()` and in `--queue` of the `queue` service in `docker-compose.yml`.
 13. A new table with a bigint id whose ids end up in Reverb channel names must be added to `Reset::startIdsFromMillion()`.
 14. PHP exists only in the `app` service. A migration is checked with `make test-db-install` (`social_test` only); it is run by whoever the pipeline assigned it to.

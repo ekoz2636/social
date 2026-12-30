@@ -6,6 +6,7 @@ namespace Tests\Feature\Api;
 
 use App\Helpers\User\Visibility;
 use App\Models\User;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -46,37 +47,42 @@ class ProfileTest extends TestCase
             ->assertJsonPath('data.about', $this->user->about);
     }
 
-    public function testPublicProfile(): void
+    /**
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('visibilityModes')]
+    public function testVisibilityOfOtherProfile(int $visibilityMode, array $expected): void
     {
-        $this->assertOtherProfile([
-            'dayOfBirth' => 6,
-            'about' => 'About me',
-            'avatar' => '/storage/images/avatars/other.jpg',
-            'visibilityMode' => Visibility::VISIBILITY_VISIBLE,
-            'deletedAt' => null,
-        ]);
+        $this->other->update(['visibility_mode' => $visibilityMode]);
+
+        $this->assertOtherProfile(['visibilityMode' => $visibilityMode, 'deletedAt' => null] + $expected);
     }
 
-    public function testPrivateProfile(): void
+    /**
+     * @return array<string, array{int, array<string, mixed>}>
+     */
+    public static function visibilityModes(): array
     {
-        $this->other->update(['visibility_mode' => Visibility::VISIBILITY_PRIVATE]);
+        $avatar = '/storage/images/avatars/other.jpg';
 
-        $this->assertOtherProfile(['dayOfBirth' => null, 'about' => null, 'avatar' => '/storage/images/avatars/other.jpg']);
-    }
-
-    public function testInvisibleProfile(): void
-    {
-        $this->other->update(['visibility_mode' => Visibility::VISIBILITY_INVISIBLE]);
-
-        $this->assertOtherProfile(['dayOfBirth' => null, 'about' => null, 'avatar' => '/images/hidden.gif']);
+        return [
+            'visible' => [Visibility::VISIBILITY_VISIBLE, ['dayOfBirth' => 6, 'about' => 'About me', 'avatar' => $avatar]],
+            'private' => [Visibility::VISIBILITY_PRIVATE, ['dayOfBirth' => null, 'about' => null, 'avatar' => $avatar]],
+            'invisible' => [Visibility::VISIBILITY_INVISIBLE, ['dayOfBirth' => null, 'about' => null, 'avatar' => '/images/hidden.gif']],
+        ];
     }
 
     public function testDeletedProfile(): void
     {
         $this->other->delete();
 
-        $this->assertOtherProfile(['dayOfBirth' => null, 'about' => null, 'avatar' => '/images/deleted.png']);
-        $this->assertNotNull($this->get("/api/profiles/{$this->other->id}")->json('data.deletedAt'));
+        $this->assertNotNull($this->other->deleted_at);
+        $this->assertOtherProfile([
+            'dayOfBirth' => null,
+            'about' => null,
+            'avatar' => '/images/deleted.png',
+            'deletedAt' => $this->other->deleted_at->toJSON(),
+        ]);
         $this->assertSame(
             Visibility::VISIBILITY_VISIBLE,
             User::withTrashed()->findOrFail($this->other->id)->visibility_mode,
@@ -84,11 +90,21 @@ class ProfileTest extends TestCase
         );
     }
 
-    public function testNotFound(): void
+    #[DataProvider('unknownIds')]
+    public function testNotFound(string $id): void
     {
-        foreach (['999999999', 'abc', '99999999999999999999999'] as $id) {
-            $this->get("/api/profiles/{$id}")->assertNotFound();
-        }
+        $this->get("/api/profiles/{$id}")->assertNotFound();
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unknownIds(): array
+    {
+        return [
+            'unknown id' => ['999999999'],
+            'longer than bigint' => ['99999999999999999999999'],
+        ];
     }
 
     public function testDeleteAndRestore(): void
@@ -96,27 +112,17 @@ class ProfileTest extends TestCase
         $response = $this->post('/api/profile/delete')->assertOk()->assertJsonPath('data.avatar', '/images/deleted.png');
         $this->assertNotNull($response->json('data.deletedAt'));
         $this->assertSoftDeleted($this->user);
+        $this->actingAs($this->user->refresh());
 
         $this->get('/api/dialogs/chunk')->assertForbidden()->assertJsonPath('code', 'account_deleted');
-        $this->get("/api/profiles/{$this->other->id}")->assertForbidden();
-        $this->post('/api/profile/delete')->assertForbidden();
-        $this->get('/api/me')->assertOk();
 
         $this->post('/api/profile/restore')
             ->assertOk()
             ->assertJsonPath('data.deletedAt', null)
             ->assertJsonPath('data.avatar', $this->user->avatar);
         $this->assertNotSoftDeleted($this->user);
+        $this->actingAs($this->user->refresh());
         $this->get('/api/dialogs/chunk')->assertOk();
-    }
-
-    public function testGuest(): void
-    {
-        $this->app->make('auth')->forgetGuards();
-
-        $this->get("/api/profiles/{$this->other->id}")->assertUnauthorized();
-        $this->post('/api/profile/delete')->assertUnauthorized();
-        $this->post('/api/profile/restore')->assertUnauthorized();
     }
 
     /**

@@ -40,6 +40,9 @@ class MessagesDeleteFromIndex implements ShouldQueue
 
     public function failed(\Throwable $exception): void
     {
-        Log::error($exception->getMessage());
+        Log::error('Messages have not been deleted from the index', [
+            'ids' => $this->ids,
+            'error' => $exception->getMessage(),
+        ]);
     }
 }

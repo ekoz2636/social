@@ -63,14 +63,14 @@ class DialogRepository implements DialogRepositoryInterface
             ->get();
     }
 
-    public function delete(int $id): void
+    public function delete(int $id, int $ownerId): void
     {
-        Dialog::query()->findOrFail($id)->delete();
+        Dialog::query()->where('owner_id', $ownerId)->findOrFail($id)->delete();
     }
 
-    public function restore(int $id): Dialog
+    public function restore(int $id, int $ownerId): Dialog
     {
-        $dialog = Dialog::withTrashed()->findOrFail($id);
+        $dialog = Dialog::withTrashed()->where('owner_id', $ownerId)->findOrFail($id);
         $dialog->restore();
 
         return $dialog;

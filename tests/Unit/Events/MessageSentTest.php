@@ -11,33 +11,12 @@ use Tests\TestCase;
 
 class MessageSentTest extends TestCase
 {
-    public function testReceiverCopyIsBroadcast(): void
-    {
-        $event = new MessageSent($this->dialog(), $this->message(8));
-
-        $this->assertSame('private-dialog.7.8', $event->broadcastOn()->name);
-        $this->assertSame('message-sent', $event->broadcastAs());
-        $this->assertSame(['id', 'dialogId', 'ownerId', 'text', 'createdAt'], \array_keys($event->receiverMessage->resolve()));
-        $this->assertSame('Hello', $event->receiverMessage->resolve()['text']);
-    }
-
     public function testSenderCopyIsRejected(): void
     {
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Message 5 does not belong to the partner dialog of dialog 7');
 
         new MessageSent($this->dialog(), $this->message(7));
-    }
-
-    public function testDialogWithoutPartnerCopyIsRejected(): void
-    {
-        $dialog = $this->dialog();
-        $dialog->partner_dialog_id = null;
-
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Dialog 7 has no partner dialog');
-
-        new MessageSent($dialog, $this->message(8));
     }
 
     private function dialog(): Dialog

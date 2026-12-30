@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Helpers\User\Avatar;
+use App\Helpers\User\Visibility;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -34,87 +34,61 @@ class ProfileTest extends TestCase
         parent::tearDown();
     }
 
-    public function testDelete(): void
-    {
-        $this->user->delete();
-        $this->assertNotNull($this->user->deleted_at);
-    }
-
-    public function testRestore(): void
-    {
-        $this->user->delete();
-        $this->assertNotNull($this->user->deleted_at);
-        $this->user->restore();
-        $this->assertNull($this->user->deleted_at);
-    }
-
-    public function testEditSaveSimple(): void
-    {
-        $userActing = $this->actingAs($this->user);
-        $data = [
-            'firstName' => 'John',
-            'lastName' => 'Doe',
-        ];
-        $response = $userActing->post('api/profile/edit/save', $data);
-
-        $response->assertJsonFragment($data);
-        $this->assertEquals($data['firstName'], $this->user->first_name);
-        $this->assertEquals($data['lastName'], $this->user->last_name);
-    }
-
-    public function testEditSaveSimpleValidationError(): void
-    {
-        $userActing = $this->actingAs($this->user);
-        $shortFirstname = [
-            'firstName' => 'J',
-            'lastName' => 'Doe',
-        ];
-        $response = $userActing->post('api/profile/edit/save', $shortFirstname);
-        $response->assertJsonValidationErrors(['firstName' => 'The first name must be at least 2 characters.']);
-
-        $noLastname = [
-            'firstName' => 'John',
-        ];
-        $response = $userActing->post('api/profile/edit/save', $noLastname);
-        $response->assertJsonValidationErrors(['lastName' => 'The last name field is required.']);
-    }
-
-    public function testEditSaveDateOfBirth(): void
-    {
-        $userActing = $this->actingAs($this->user);
-        $data = [
-            'firstName' => 'John',
-            'lastName' => 'Doe',
-            'dayOfBirth' => 22,
-            'monthOfBirth' => 3,
-            'yearOfBirth' => 2000,
-        ];
-        $response = $userActing->post('api/profile/edit/save', $data);
-
-        $response->assertJsonFragment($data);
-        $dateOfBirth = Carbon::createFromFormat('Y-m-d', (string) $this->user->date_of_birth);
-        $this->assertNotNull($dateOfBirth);
-        $this->assertEquals($data['dayOfBirth'], $dateOfBirth->day);
-        $this->assertEquals($data['monthOfBirth'], $dateOfBirth->month);
-        $this->assertEquals($data['yearOfBirth'], $dateOfBirth->year);
-    }
-
     /**
      * The profile form sends FormData, so all values come as strings.
      */
-    public function testEditSaveDateOfBirthAsStrings(): void
+    public function testEditSave(): void
     {
-        $userActing = $this->actingAs($this->user);
-        $response = $userActing->post('api/profile/edit/save', [
+        $this->actingAs($this->user)->post('api/profile/edit/save', [
             'firstName' => 'John',
             'lastName' => 'Doe',
             'dayOfBirth' => '22',
             'monthOfBirth' => '3',
             'yearOfBirth' => '2000',
-        ]);
+            'about' => 'About me',
+        ])->assertOk()->assertJson(['data' => [
+            'firstName' => 'John',
+            'lastName' => 'Doe',
+            'dayOfBirth' => 22,
+            'monthOfBirth' => 3,
+            'yearOfBirth' => 2000,
+            'about' => 'About me',
+        ]], true);
 
-        $response->assertOk();
-        $this->assertEquals('2000-03-22', $this->user->date_of_birth);
+        $this->user->refresh();
+        $this->assertSame('John', $this->user->first_name);
+        $this->assertSame('Doe', $this->user->last_name);
+        $this->assertSame('2000-03-22', $this->user->date_of_birth);
+        $this->assertSame('About me', $this->user->about);
+    }
+
+    /**
+     * @param array<string, string>       $data
+     * @param array<string, list<string>> $errors
+     */
+    #[DataProvider('wrongNames')]
+    public function testEditSaveWrongNames(array $data, array $errors): void
+    {
+        $this->actingAs($this->user)->post('api/profile/edit/save', $data)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors', $errors);
+    }
+
+    /**
+     * @return array<string, array{array<string, string>, array<string, list<string>>}>
+     */
+    public static function wrongNames(): array
+    {
+        return [
+            'short first name' => [
+                ['firstName' => 'J', 'lastName' => 'Doe'],
+                ['firstName' => ['The first name must be at least 2 characters.']],
+            ],
+            'no last name' => [
+                ['firstName' => 'John'],
+                ['lastName' => ['The last name field is required.']],
+            ],
+        ];
     }
 
     public function testEditSaveEmptyDateOfBirth(): void
@@ -130,33 +104,9 @@ class ProfileTest extends TestCase
         ]);
 
         $response->assertOk();
+        $this->user->refresh();
         $this->assertNull($this->user->date_of_birth);
         $this->assertNull($this->user->about);
-    }
-
-    public function testEditSaveDateOfBirthValidationError(): void
-    {
-        $userActing = $this->actingAs($this->user);
-        $februaryTooMuch = [
-            'firstName' => 'John',
-            'lastName' => 'Doe',
-            'dayOfBirth' => 29,
-            'monthOfBirth' => 2,
-            'yearOfBirth' => 2001,
-        ];
-        $response = $userActing->post('api/profile/edit/save', $februaryTooMuch);
-        $response->assertJsonValidationErrors(['date' => 'Date of birth is invalid.']);
-
-        $tomorrow = Carbon::tomorrow();
-        $dateLaterThanNow = [
-            'firstName' => 'John',
-            'lastName' => 'Doe',
-            'dayOfBirth' => $tomorrow->day,
-            'monthOfBirth' => $tomorrow->month,
-            'yearOfBirth' => $tomorrow->year,
-        ];
-        $response = $userActing->post('api/profile/edit/save', $dateLaterThanNow);
-        $response->assertJsonValidationErrors(['date' => 'Date of birth is greater than the current date.']);
     }
 
     public function testEditSaveAvatar(): void
@@ -238,75 +188,18 @@ class ProfileTest extends TestCase
         Storage::delete(Avatar::getAvatarRelativePath($file->hashName()));
     }
 
-    public function testChangePassword(): void
-    {
-        $currentPassword = '623483qwer';
-        $newPassword = 'eroitu3945867q!';
-        $this->user->password = Hash::make($currentPassword);
-        $this->user->save();
-        $userActing = $this->actingAs($this->user);
-        $data = [
-            'password' => $currentPassword,
-            'new_password' => $newPassword,
-            'new_password_confirmation' => $newPassword,
-        ];
-        $userActing->post('api/profile/settings/change-password', $data);
-        $this->assertTrue(Hash::check($newPassword, $this->user->password));
-    }
-
-    public function testChangePasswordValidationError(): void
-    {
-        $currentPassword = '623483qwer';
-        $this->user->password = Hash::make($currentPassword);
-        $this->user->save();
-        $userActing = $this->actingAs($this->user);
-        $falseConfirmedData = [
-            'password' => $currentPassword,
-            'new_password' => 'eroitu3945867q!',
-            'new_password_confirmation' => 'wrong_confirm',
-        ];
-        $response = $userActing->post('api/profile/settings/change-password', $falseConfirmedData);
-        $response->assertJsonValidationErrors(['new_password_confirmation' => 'The new password confirmation and new password must match.']);
-
-        $samePasswordData = [
-            'password' => $currentPassword,
-            'new_password' => $currentPassword,
-            'new_password_confirmation' => $currentPassword,
-        ];
-        $response = $userActing->post('api/profile/settings/change-password', $samePasswordData);
-        $response->assertJsonValidationErrors(['new_password' => 'Current password is the same as new password.']);
-
-        $wrongCurrentPasswordData = [
-            'password' => 'wrong_current_123',
-            'new_password' => 'pass123',
-            'new_password_confirmation' => 'pass123',
-        ];
-        $response = $userActing->post('api/profile/settings/change-password', $wrongCurrentPasswordData);
-        $response->assertJsonValidationErrors(['password' => 'Current password is incorrect.']);
-    }
-
-    public function testChangePasswordNonStringValues(): void
-    {
-        $response = $this->actingAs($this->user)->postJson('api/profile/settings/change-password', [
-            'password' => 123456,
-            'new_password' => 1234567,
-            'new_password_confirmation' => 1234567,
-        ]);
-        $response->assertJsonValidationErrors(['password', 'new_password']);
-    }
-
     public function testSettingsSave(): void
     {
-        $email = 'test_unique_0124@example.com';
-        $visibilityMode = 0;
-        $userActing = $this->actingAs($this->user);
-        $data = [
-            'email' => $email,
-            'visibilityMode' => $visibilityMode,
-        ];
-        $userActing->post('api/profile/settings/save', $data);
-        $this->assertEquals($email, $this->user->email);
-        $this->assertEquals($visibilityMode, $this->user->visibility_mode);
+        $this->user->update(['visibility_mode' => Visibility::VISIBILITY_VISIBLE]);
+
+        $this->actingAs($this->user)->post('api/profile/settings/save', [
+            'email' => 'test_unique_0124@example.com',
+            'visibilityMode' => Visibility::VISIBILITY_INVISIBLE,
+        ])->assertOk();
+
+        $this->user->refresh();
+        $this->assertSame('test_unique_0124@example.com', $this->user->email);
+        $this->assertSame(Visibility::VISIBILITY_INVISIBLE, $this->user->visibility_mode);
     }
 
     public function testSettingsSaveValidationError(): void

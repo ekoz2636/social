@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Dto\User\RegisterDto;
 use App\Http\Requests\User\LoginRequest;
 use App\Http\Requests\User\RegisterRequest;
 use App\Http\Resources\User as UserResource;
@@ -31,7 +32,7 @@ class AuthController extends BaseApiController
 
     public function register(RegisterRequest $request, RegisterService $registerService): JsonResponse
     {
-        $user = $registerService->register($request);
+        $user = $registerService->register(RegisterDto::createFromRequest($request));
         Auth::login($user);
 
         return new UserResource($user)->response()->setStatusCode(JsonResponse::HTTP_CREATED);

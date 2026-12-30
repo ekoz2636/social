@@ -64,7 +64,7 @@ Writes PHPUnit 13 tests: feature tests of endpoints over HTTP and unit tests of 
 13. Endpoint tests go in `tests/Feature/Api/`; pure logic goes in `tests/Unit/`, following the structure of `app/`. Unit tests do not access the database (`factory()->make()`).
 14. Requests — `$this->actingAs($user)->get()/post()` without the `Accept` header: JSON errors must come back even so. A guest after `actingAs` — `$this->app->make('auth')->forgetGuards()`.
 15. Check both the response (`assertJsonPath`) and the database state (`refresh()`, `assertSoftDeleted`). Prefer `assertSame`. For 403/404 — the status and `message`, not the exact body.
-16. In new endpoints a foreign object gives 404. Existing ones differ: `dialogs/…` and `messages/send|delete` — 403, `messages/chunk` — 404, `messages/search` — 200 with empty `data`. Check against the code.
+16. A foreign object gives 404 with the same message as a missing one; `messages/search` — 200 with empty `data` for both. `messages/delete` skips foreign ids next to own ones.
 17. PHPStan level 9 and PHP-CS-Fixer apply to tests too; `@phpstan-ignore` is prohibited.
 
 ### Commands and environment

@@ -30,12 +30,12 @@ class MessageRepository implements MessageRepositoryInterface
     /**
      * @return Collection<int, Message>
      */
-    public function searchInDialog(string $text, int $dialogId, int $offset, int $sortCode = SORT_DESC): Collection
+    public function searchInDialog(string $text, int $dialogId, int $offset): Collection
     {
         /** @var User $user */
         $user = Auth::user();
 
-        $ids = $this->messageIndex->search($text, $dialogId, $offset, self::CHUNK_SIZE, $sortCode);
+        $ids = $this->messageIndex->search($text, $dialogId, $offset, self::CHUNK_SIZE);
 
         return Message::query()
             ->select(['id', 'text', 'type', 'created_at', 'updated_at', 'read_at', 'owner_id', 'partner_id'])
