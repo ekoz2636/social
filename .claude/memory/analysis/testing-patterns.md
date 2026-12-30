@@ -5,7 +5,7 @@ Versions from `composer.lock`: PHPUnit 13.5.5, Laravel 13.49.0, Mockery 1.6.15. 
 
 ## 1. Key points
 
-1. **`RefreshDatabase` and `DatabaseTransactions` are not used.** A test creates its rows itself and deletes them with `forceDelete()` in `tearDown()`. The decision is recorded in `docs/react-migration.md`, section 4.6.
+1. **`RefreshDatabase` and `DatabaseTransactions` are not used.** A test creates its rows itself and deletes them with `forceDelete()` in `tearDown()`.
 2. **Real PostgreSQL and Elasticsearch are required.** RabbitMQ, Redis, Reverb and Logstash are not needed in tests: the drivers are overridden in `phpunit.xml`.
 3. **Safeguard in `tests/TestCase.php`**: the database is not `social_test` or the index is not `messages_test` → `RuntimeException` in `setUp()`. Do not bypass or weaken it.
 4. **Factories set `deleted_at` randomly** (User and Dialog 10 %, Message 20 %). In tests pass `'deleted_at' => null` explicitly, otherwise the test will be flaky.
@@ -36,7 +36,7 @@ Testsuites in `phpunit.xml`: `Unit` → `tests/Unit`, `Feature` → `tests/Featu
 | `tests/Unit/Utils/EmailTest.php` | 2 | `Email::obfuscateEmail` |
 | `tests/Unit/Utils/Logstash/LoggerTest.php` | 2 | sending to a socket and the fallback file |
 
-- New endpoints are covered in `tests/Feature/Api/` (rule from `docs/react-migration.md`, 4.6). Files directly in `tests/Feature/` are an older layer.
+- New endpoints are covered in `tests/Feature/Api/`. Files directly in `tests/Feature/` are an older layer.
 - There are two `ProfileTest` classes in different namespaces: `Tests\Feature` and `Tests\Feature\Api`. The filter `--filter ProfileTest` will catch both.
 - Unit tests also extend `Tests\TestCase`, that is, they boot Laravel and pass through the safeguard. `PHPUnit\Framework\TestCase` is not used directly. Unit tests do not access the database: `User::factory()->make()` or `new Dialog()`.
 

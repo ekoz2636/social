@@ -233,5 +233,5 @@ Deleting a dialog does not change the index. The application has no editing of m
 17. `make lint`; restart `queue` if jobs or models are affected.
 
 **Prohibited**
-- On the working database, `migrate:fresh`, `db:seed`, `elasticsearch:createIndex` must not be run (`docs/react-migration.md`, section 1).
+- On the working database, `migrate:fresh`, `db:seed`, `elasticsearch:createIndex` must not be run.
 - When overriding the environment (`-e DB_DATABASE=…`), first make sure that the override takes effect. `tests/TestCase.php` stops the tests if the database is not `social_test` or the index is not `messages_test`.

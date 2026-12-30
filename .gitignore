@@ -10,3 +10,7 @@ Homestead.yaml
 .env
 .phpunit.result.cache
 /.mcp.json
+/docs/local
+/docs/react-migration*.md
+/docs/superpowers
+/.claude/output

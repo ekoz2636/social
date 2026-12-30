@@ -1,44 +1,44 @@
-# Аватарки: SeaweedFS сейчас, AWS S3 потом
+# Avatars: SeaweedFS now, AWS S3 later
 
-**Шаги для AWS не проверялись на настоящем AWS.** Проверено только на SeaweedFS. Утверждения об AWS сверены с документацией 2026-12-29 (ссылки в конце), остальное помечено «не проверено».
+**The AWS steps have not been tested on real AWS.** Only SeaweedFS was tested. The statements about AWS were checked against its documentation on 2026-12-29 (links at the end); anything else is marked "not tested".
 
-## Как устроено сейчас
+## How it works now
 
-- Файлы лежат в SeaweedFS (сервис `s3`), приложение работает с ним через S3 API: диск `s3` в `config/filesystems.php`, пакет `league/flysystem-aws-s3-v3`.
-- В `users.avatar` хранится путь `images/avatars/<имя>`, а не URL. Встроенные картинки хранятся как `/images/…`. URL строит `Avatar::getUrl()` из `AWS_URL`.
-- Браузер получает файл по адресу `/storage/images/avatars/…`: nginx проксирует его в бакет.
-- Бакеты и политику «читать объекты может любой» создаёт `s3-init` (`deploy/docker/s3/init.sh`). Запись и список доступны только с ключом.
+- The files are in SeaweedFS (service `s3`). The application uses it through the S3 API: disk `s3` in `config/filesystems.php`, package `league/flysystem-aws-s3-v3`.
+- `users.avatar` holds the path `images/avatars/<name>`, not a URL. Built-in images are stored as `/images/…`. `Avatar::getUrl()` builds the URL from `AWS_URL`.
+- The browser gets a file at `/storage/images/avatars/…`: nginx proxies it to the bucket.
+- `s3-init` (`deploy/docker/s3/init.sh`) creates the buckets and the policy "anyone can read objects". Writing and listing need a key.
 
-| Среда | Бакет |
+| Environment | Bucket |
 |---|---|
-| локальная | `social-avatars` |
-| тесты | `social-avatars-test` |
+| local | `social-avatars` |
+| tests | `social-avatars-test` |
 | e2e | `social-avatars-e2e` |
 
-Имя локального бакета указано ещё и в `deploy/docker/nginx/site.conf`.
+The name of the local bucket is also set in `deploy/docker/nginx/site.conf`.
 
-Ограничения локальной среды:
-- Ключи `S3_ADMIN_*` через `.env` видны и другим контейнерам. Приложение их не использует.
-- Внутренние порты SeaweedFS (8888, 9333) не публикуются, но соседним контейнерам доступны. Возможно, через них можно обойти права S3 (не проверено).
+Limits of the local environment:
+- The `S3_ADMIN_*` keys are visible to other containers through `.env`. The application does not use them.
+- The internal SeaweedFS ports (8888, 9333) are not published, but neighbouring containers can reach them. It may be possible to bypass the S3 permissions through them (not tested).
 
-## Сколько стоит AWS
+## What AWS costs
 
-- **Free plan:** списаний нет, $100 кредитов сразу и ещё до $100 за задания. План заканчивается через 6 месяцев или вместе с кредитами, аккаунт закрывается автоматически. Данные хранятся ещё 90 дней.
-- Вступление в AWS Organizations или настройка Control Tower автоматически переводит на платный план.
-- Бессрочного бесплатного S3 не найдено. На платном плане использование сверх кредитов и бесплатных лимитов оплачивается.
-- **CloudFront:** тариф «Free» за $0 в месяц (flat-rate) недоступен аккаунтам на Free plan. Перед этим шагом перепроверьте, входит ли обычный CloudFront в ваш план.
+- **Free plan:** no charges, $100 of credits at once and up to $100 more for completing tasks. The plan ends after 6 months or when the credits run out, and the account is closed automatically. The data is kept for another 90 days.
+- Joining AWS Organizations or setting up Control Tower moves the account to the paid plan automatically.
+- No free S3 without an end date was found. On the paid plan, usage above the credits and free limits is charged.
+- **CloudFront:** the "Free" flat-rate plan at $0 a month is not available to accounts on the Free plan. Before this step, check again whether regular CloudFront is included in your plan.
 
-## Переход
+## Moving
 
-### 1. Бакет
+### 1. Bucket
 
-Создайте обычный бакет. Настройки по умолчанию подходят: Block Public Access включён, ACL отключены. Публичную политику из `init.sh` не переносите: читать файлы будет только CloudFront.
+Create a general purpose bucket. The default settings are fine: Block Public Access is on, ACLs are disabled. Do not copy the public policy from `init.sh`: only CloudFront will read the files.
 
-С отключёнными ACL бакет принимает запись без ACL или с `bucket-owner-full-control`, остальное отклоняет с ошибкой `AccessControlListNotSupported`. Поэтому в `config/filesystems.php` задан этот ACL: без него Flysystem отправляет `private`.
+With ACLs disabled, a bucket accepts writes without an ACL or with `bucket-owner-full-control`, and rejects others with the error `AccessControlListNotSupported`. That is why `config/filesystems.php` sets this ACL: without it Flysystem sends `private`.
 
-### 2. Пользователь IAM
+### 2. IAM user
 
-Отдельный пользователь для приложения, только с этими правами:
+A separate user for the application, with these permissions only:
 
 ```json
 {
@@ -58,12 +58,12 @@
 }
 ```
 
-`s3:ListBucket` нужен и для проверки существования файла: без него S3 отвечает на запрос отсутствующего объекта 403, а не 404.
+`s3:ListBucket` is also needed to check that a file exists: without it S3 answers a request for a missing object with 403, not 404.
 
 ### 3. CloudFront
 
-1. Создайте distribution с этим бакетом в качестве origin. Нужен обычный бакет, не website endpoint.
-2. Разрешите distribution читать бакет:
+1. Create a distribution with this bucket as the origin. Use the regular bucket, not the website endpoint.
+2. Allow the distribution to read the bucket:
 
    ```json
    {
@@ -79,18 +79,18 @@
    }
    ```
 
-   Такая политика не считается публичной, Block Public Access можно не отключать.
-3. Создайте Origin access control (OAC) с настройкой «Sign requests» и подключите его к origin.
+   Such a policy is not considered public, so Block Public Access can stay on.
+3. Create an Origin access control (OAC) with the "Sign requests" setting and attach it to the origin.
 
-`Cache-Control` хранится в самих объектах, отдельно настраивать его не нужно.
+`Cache-Control` is stored in the objects themselves, so it needs no separate setup.
 
-### 4. Ключи для копирования
+### 4. Keys for copying
 
-Сохраните ключи AWS в профиль: `aws configure --profile social`. Без AWS CLI на компьютере: `docker run --rm -it -v "$HOME/.aws:/root/.aws" amazon/aws-cli:2.44.9 configure --profile social` (файлы будут принадлежать root). Не экспортируйте их в shell: переменные shell важнее `.env`, и docker-compose подставит их в настройки SeaweedFS.
+Save the AWS keys to a profile: `aws configure --profile social`. Without the AWS CLI on the computer: `docker run --rm -it -v "$HOME/.aws:/root/.aws" amazon/aws-cli:2.44.9 configure --profile social` (the files will belong to root). Do not export the keys to the shell: shell variables take priority over `.env`, and docker-compose would put them into the SeaweedFS settings.
 
-### 5. Копирование файлов
+### 5. Copying the files
 
-Сначала из SeaweedFS в локальный каталог, затем в AWS:
+First from SeaweedFS to a local directory, then to AWS:
 
 ```bash
 docker-compose run --rm -v "$PWD/storage/app/s3-export:/export" --entrypoint aws s3-init \
@@ -100,42 +100,42 @@ docker run --rm -v "$HOME/.aws:/root/.aws:ro" -v "$PWD/storage/app/s3-export:/ex
   --profile social s3 sync /export s3://BUCKET --cache-control "public, max-age=2592000"
 ```
 
-`Cache-Control` при копировании через диск теряется, поэтому задаётся заново. `Content-Type` утилита определяет по расширению. Первая команда проверена на тестовом бакете, вторая не проверена.
+`Cache-Control` is lost when copying through the disk, so it is set again. The tool detects `Content-Type` from the file extension. The first command was tested on the test bucket, the second was not tested.
 
-### 6. Настройки приложения
+### 6. Application settings
 
-| Ключ | Значение |
+| Key | Value |
 |---|---|
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | ключи пользователя IAM |
-| `AWS_DEFAULT_REGION` | регион бакета |
-| `AWS_BUCKET` | имя бакета |
-| `AWS_ENDPOINT` | пусто: SDK сам выберет адрес AWS (проверено на установленной версии) |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | keys of the IAM user |
+| `AWS_DEFAULT_REGION` | region of the bucket |
+| `AWS_BUCKET` | name of the bucket |
+| `AWS_ENDPOINT` | empty: the SDK chooses the AWS address itself (tested on the installed version) |
 | `AWS_USE_PATH_STYLE_ENDPOINT` | `false` |
-| `AWS_URL` | `https://<домен CloudFront>`, обязательно: с пустым значением URL будут неверными |
+| `AWS_URL` | `https://<CloudFront domain>`, required: with an empty value the URLs will be wrong |
 
-После смены настроек повторите обе команды шага 5: они докопируют аватарки, загруженные за время перехода.
+After changing the settings, repeat both commands of step 5: they copy the avatars uploaded during the move.
 
-Код и база не меняются. Запросы к `/storage/` и сервис `s3` приложению больше не нужны.
+The code and the database do not change. The application no longer needs requests to `/storage/` or the `s3` service.
 
-Делайте это в `.env` отдельной среды, а не в локальном. Тесты, e2e и сам SeaweedFS берут ключи из того же `.env`: после замены тесты обратятся к AWS, а не к локальному хранилищу.
+Do this in the `.env` of a separate environment, not the local one. The tests, e2e and SeaweedFS itself take the keys from the same `.env`: after the change the tests would go to AWS instead of the local storage.
 
-### 7. Проверка
+### 7. Checking
 
-- Загрузите аватарку: файл появился в бакете, старый удалён.
-- URL в ответе API начинается с адреса CloudFront и открывается.
-- Прямой адрес объекта в S3 без подписи отвечает 403.
+- Upload an avatar: the file appeared in the bucket, the old one was deleted.
+- The URL in the API response starts with the CloudFront address and opens.
+- The direct address of the object in S3 answers 403 without a signature.
 
-## Отличия AWS от SeaweedFS
+## How AWS differs from SeaweedFS
 
-- Анонимный запрос отсутствующего объекта: SeaweedFS отвечает 404. S3 без права `s3:ListBucket` отвечает 403, поэтому и CloudFront, скорее всего, вернёт 403 (не проверено).
-- Запрос «папки» `images/avatars/`: SeaweedFS отвечает 200 с пустым телом. В nginx это закрыто: отдаются только файлы.
+- An anonymous request for a missing object: SeaweedFS answers 404. S3 without the `s3:ListBucket` permission answers 403, so CloudFront will most likely return 403 too (not tested).
+- A request for the "folder" `images/avatars/`: SeaweedFS answers 200 with an empty body. nginx blocks this: only files are served.
 
-## Источники
+## Sources
 
-- [Планы Free Tier](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html)
-- [Тарифы CloudFront flat-rate](https://docs.aws.amazon.com/PricingPlanManager/latest/UserGuide/plans.html)
-- [Object Ownership и ACL](https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html)
+- [Free Tier plans](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html)
+- [CloudFront flat-rate plans](https://docs.aws.amazon.com/PricingPlanManager/latest/UserGuide/plans.html)
+- [Object Ownership and ACLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html)
 - [Block Public Access](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
-- [OAC для S3](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html)
+- [OAC for S3](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html)
 - [GetObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html), [PutObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html)
 - [aws s3 sync](https://docs.aws.amazon.com/cli/latest/reference/s3/sync.html)

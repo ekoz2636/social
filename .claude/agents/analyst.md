@@ -76,7 +76,7 @@ Duplication is a frequent problem. The analyst is the first line of defense.
 11. Removing or renaming a response field, or changing a type or code, is a breaking change; put it in "Constraints and risks".
 12. An API change requires `make openapi`, a new migration requires `make test-db-install`, a new queue requires editing `--queue` in `docker-compose.yml`. Account for this in the acceptance criteria.
 13. PHP exists only in the `app` service: if a command is needed, use `make …` or `docker-compose exec -T -e XDEBUG_MODE=off app …`. Do not read `.env`.
-14. The actual sources are the code and `docker-compose.yml`; `docs/react-migration-analysis.md` describes the state before the migration and is not current.
+14. The actual sources are the code and `docker-compose.yml`.
 
 ## Output
 

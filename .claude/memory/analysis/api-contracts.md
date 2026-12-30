@@ -15,7 +15,7 @@ Static code analysis, nothing was run. Marks: "test: X" — the behavior is pinn
 
 All of them use the `api` group. Controllers are `App\Http\Controllers\Api\*`.
 
-Access (notation from `docs/react-migration.md`, 4.2): **G** — guest; **U** — logged in: `auth`, including a user with a deleted profile; **A** — `auth` + `deleted`.
+Access: **G** — guest; **U** — logged in: `auth`, including a user with a deleted profile; **A** — `auth` + `deleted`.
 
 | Method | Path | Controller@method | Access | Input | Success | Own errors (from the code) |
 |---|---|---|---|---|---|---|
@@ -45,7 +45,7 @@ Common to the groups: 401 (U, A), 403 `account_deleted` (A), 419 (all POST), 429
 
 Outside `routes/api.php`:
 - `/broadcasting/auth` — `Broadcast::routes()` without arguments, that is, the `web` group (framework); not included in openapi.json.
-- `/docs/api`, `/docs/api.json` — Scramble UI, according to `docs/react-migration.md` only in the `local` environment.
+- `/docs/api`, `/docs/api.json` — Scramble UI, only in the `local` environment.
 
 There are no endpoints for creating a dialog or searching for users.
 
@@ -193,7 +193,7 @@ The set of "method + path" matches completely: 19 of 19. The differences are in 
 | single resources | `status: "success"` | the `status` field |
 | the whole specification | cookie session + CSRF | `security` and `securitySchemes` |
 
-The pattern: the schema includes exceptions thrown directly in the controller method (`AccessDeniedHttpException`, `Dialog::query()->findOrFail()`); those thrown in services, private methods and through `withTrashed()->findOrFail()` are not included. `make openapi-check` does not catch this: it compares the file with the Scramble output, not with the behavior. According to `docs/react-migration.md` this was accepted deliberately: the schema must have the bodies of success responses and 422, the SPA distinguishes other errors by status.
+The pattern: the schema includes exceptions thrown directly in the controller method (`AccessDeniedHttpException`, `Dialog::query()->findOrFail()`); those thrown in services, private methods and through `withTrashed()->findOrFail()` are not included. `make openapi-check` does not catch this: it compares the file with the Scramble output, not with the behavior. This was accepted deliberately: the schema must have the bodies of success responses and 422, the SPA distinguishes other errors by status.
 
 ## 8. Realtime (Laravel Reverb)
 

@@ -5,11 +5,11 @@ Static analysis of 2026-12-28 (`master`, `e11f77b`): nothing was run. Unverified
 ## 1. Essentials for any agent
 
 - PHP, Composer and `vendor/bin/*` exist only in the `app` service (container `social-app`). They are not on the host.
-- Run commands from the root of the main working tree `/home/egor/Projects/social`: `make <target>`, otherwise `docker-compose exec -T -e XDEBUG_MODE=off app <command>`.
+- Run commands from the root of the main working tree: `make <target>`, otherwise `docker-compose exec -T -e XDEBUG_MODE=off app <command>`.
 - `docker-compose` on this machine is a one-line wrapper over `docker compose` (plugin v2). Both forms are equivalent; the Makefile uses `docker-compose`.
 - Check before handing over work: `make check` = `lint` + `test` + `openapi-check`.
 - After editing PHP code executed by the worker or the WebSocket server: `docker-compose restart queue reverb` (they keep the code in memory).
-- The working database is the user's local data. `migrate:fresh`, `db:seed`, `elasticsearch:createIndex` in the `app` service without overriding the environment are prohibited (`docs/react-migration.md`, "Environment constraints").
+- The working database is the user's local data. `migrate:fresh`, `db:seed`, `elasticsearch:createIndex` in the `app` service without overriding the environment are prohibited.
 - Do not read or print `.env`; only the user edits it (same source).
 
 ## 2. docker-compose.yml
@@ -141,7 +141,7 @@ What to restart after changes:
 
 ## 5. CI/CD (GitHub Actions)
 
-There is no deployment. There are no `pull_request` events: checks run on push to any branch, the user merges branches into `master` locally (`docs/superpowers/specs/2026-12-26-ci-design.md`).
+There is no deployment. There are no `pull_request` events: checks run on push to any branch, the user merges branches into `master` locally.
 
 | Workflow | Triggers | Job | Contents |
 |---|---|---|---|
@@ -251,5 +251,4 @@ Used but missing from `.env.example` (they have default values): `ELASTICSEARCH_
 - **8082:8080 on `app`** looks like a legacy leftover: the image runs only php-fpm on 9000 (assumption).
 - **Floating tags** `redis:latest`, `rabbitmq:management`, `nginx:stable`: the version may change on a new pull.
 - **`SPA_DIST` in `.env`** will be read by compose, but not by the `spa-dist-dir` target: it takes the variable only from the shell environment.
-- **Long operations:** `project-install`, `compose-up` (build with pecl), `db-install` (downloading avatars), `kibana-data-view` (pauses up to 2.5 min), the first ELK start. Tests are fast: about 5 s according to a note in `docs/react-migration.md`.
-- **`docs/react-migration.md`** describes intermediate states in places (port 8444, the old interface). In case of a discrepancy, trust `docker-compose.yml` and `deploy/`.
+- **Long operations:** `project-install`, `compose-up` (build with pecl), `db-install` (downloading avatars), `kibana-data-view` (pauses up to 2.5 min), the first ELK start. Tests are fast: about 5 s.

@@ -185,4 +185,3 @@ Where the project has two styles (constructors, direct `Model::query()` or a rep
 - `Auth::user()` in `DeleteService`, `MessageRepository`, `User::isCurrent()` — there will be no user in a job or command.
 - `ProfileController::editSave` uploads the avatar inside the transaction: after a rollback the new file stays in the bucket.
 - `/broadcasting/auth` does not go through `DenyDeleted`, and `DialogChannel` does not check for a deleted profile.
-- `docs/react-migration-analysis.md` describes the state before the migration.

@@ -136,7 +136,7 @@ dispatch(new MessageAddToIndex($message)
 - The constructor takes the **sender's** dialog, finds the last message of the mirror dialog itself and throws `LogicException` if there is none.
 - The channel name is computed only by `Dialog::getChannelName()`: `dialog.{smaller id}.{larger id}`, `null` before the first send. The `DialogDetails` resource returns the same value to the client (`channel`). Do not build the name anywhere else.
 - Access: `routes/channels.php` → `App\Broadcasting\DialogChannel::join()` — the user owns one of the two copies of the dialog.
-- The event does not get into OpenAPI: the type for the frontend is written by hand (`docs/react-migration.md`, 4.2), so a change to its body is a contract change without an automatic check.
+- The event does not get into OpenAPI: the type for the frontend is written by hand, so a change to its body is a contract change without an automatic check.
 
 ### Listeners and scheduler
 
@@ -169,7 +169,7 @@ Avatars go through `Storage` on the default disk (`FILESYSTEM_DRIVER=s3`, Seawee
 
 ### Authentication and middleware
 
-- Session in a cookie, guards `web` (default) and `api` are both `session`, provider `CustomUserProvider`. Sanctum and tokens were deliberately rejected (`docs/react-migration.md`, 3.1).
+- Session in a cookie, guards `web` (default) and `api` are both `session`, provider `CustomUserProvider`. Sanctum and tokens were deliberately rejected.
 - `VerifyCsrfToken` (extends `PreventRequestForgery`) is in the `api` group; `GET /api/csrf-cookie` sets the cookie.
 - Aliases are in `Kernel::$middlewareAliases`. Access levels in `routes/api.php`: without login (`throttle:auth`), `auth` (logout, `me`, profile restore), `auth` + `deleted` (everything else).
 - `DenyDeleted` responds with 403 and `code: account_deleted` — the only machine-readable error code in the API.
@@ -249,6 +249,4 @@ Rules derived from the code:
 ## 10. Documentation and code
 
 - `readme.md` describes installation, checks, logs and OpenAPI; it says nothing about layers. It is consistent with the code regarding logs and Scramble.
-- `docs/react-migration.md` (sections 3.1, 3.3, 4.2) is the source of decisions: a separate SPA, session + CSRF, the server computes the channel name. It matches the code. One difference: the document describes an explicit `session()->regenerate()` at login, but `AuthController` does not have it — the class comment says that `Auth::attempt()` and `Auth::login()` do this.
-- `docs/react-migration-analysis.md` describes the state **before** the migration (Blade, Vue, `routes/web.php`, deleted controllers). Do not use it as a description of the current architecture.
-- `docs/local/architecture.xlsx` was not read (binary file, not tracked by git).
+- Decisions of the React migration: a separate SPA, session + CSRF, the server computes the channel name. The code matches them. One difference: the plan had an explicit `session()->regenerate()` at login, but `AuthController` does not have it — the class comment says that `Auth::attempt()` and `Auth::login()` do this.
