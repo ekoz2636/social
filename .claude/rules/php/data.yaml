@@ -4,7 +4,7 @@ rules:
     severity: block
     ask: "Does another user's object give 404, the same as a missing one?"
     rule: New code answers 404 with the same message in both cases, so that the response does not reveal that the object exists. Simplest way - put owner_id into the query with findOrFail().
-    except: The deleted profile stays 403 account_deleted. Endpoints that answer 403 now are changed only by a separate task, it is a contract change.
+    except: The deleted profile stays 403 account_deleted. A search or a list may answer 200 with an empty result if it is the same for another user's object and a missing one. Endpoints that answer 403 now are changed only by a separate task, it is a contract change.
 
   - id: data.owner-in-every-write
     severity: block

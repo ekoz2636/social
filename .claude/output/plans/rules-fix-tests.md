@@ -194,7 +194,7 @@
 | testUnreadableBodyDoesNotStopTheNextMessage (4 набора) | `PublishService.php:70` | оставить только «класс переименован», провайдер убрать; остальные тела приложение записать не может | realistic |
 | testMessageWithoutModelIsAttempted | `PublishService.php:41` | удалить: приложение не удаляет сообщения физически; ветка — `testErrorOfOneMessage` | realistic |
 | testNothingToPublishDoesNotNeedTheBroker | пустой цикл `PublishService.php:31` | удалить | no-trivial |
-| testSchedule, testScheduleDoesNotDependOnTheCache | `app/Console/Kernel.php:31-35` | не трогать до ответа пользователя, открытый вопрос 2 | no-trivial |
+| testSchedule, testScheduleDoesNotDependOnTheCache | `app/Console/Kernel.php:31-35` | оставить оба, решение пользователя | no-trivial, except |
 
 После этого не нужны `collectLoggedErrors()` и `outboxErrors()`. `expressionsOf()` живёт вместе с `testSchedule`.
 
@@ -270,7 +270,7 @@
    - `testGuest`: 16 маршрутов под `auth`, 401 и точное тело;
    - `testDeletedProfile`: 13 маршрутов под `deleted`, 403 и `code: account_deleted`.
    Middleware срабатывает раньше FormRequest, поэтому тело запроса пустое. Тесты заменяют разрозненные 401 и 403, ни один маршрут не теряется.
-2. `messages/search` в чужом диалоге: у пользователя `dialogId` копии собеседника, сообщение есть в индексе. Регрессия 184a466. Сейчас ответ — 200 и `data === []`; ожидание зависит от открытого вопроса 1, кейс нужен при любом ответе.
+2. `messages/search` в чужом диалоге: у пользователя `dialogId` копии собеседника, сообщение есть в индексе. Регрессия 184a466. Ожидание — 200 и `data === []`, решение пользователя.
 3. `messages/send`: неизвестный диалог → 404; без `dialogId` и с текстом из пробелов → 422 с полями `dialogId` и `text`. В обоих случаях сообщений в базе нет.
 4. `messages/chunk`: неизвестный диалог → 404.
 5. Удалённый собеседник (`/images/deleted.png`): `dialogs/chunk` (`DialogRepository.php:35`), `messages/chunk` с сообщениями (`MessageRepository.php:79`), `messages/search` (`MessageRepository.php:51`). Без `withoutGlobalScope` здесь будет 500, без `Visibility` утечёт аватар.
@@ -332,8 +332,7 @@
    - `Feature/MessagesTest.php` → `Feature/Api/MessagesTest.php`, с новыми кейсами 2–5;
    - `MessageDeleteTest` с кейсами 6–7, `Api/DialogTest`, `DialogLockTest`, `BroadcastingAuthTest`, `ErrorsTest`, `CsrfTest`.
 7. **Очередь и утилиты:** `QueueMessagesTest`, `MessageIndexTest`, `BrokerQueueTest` (с переносом), `EmailTest`, новый `tests/Unit/Models/DialogTest.php`.
-8. **После ответа пользователя:** ожидание в кейсе поиска по чужому диалогу и судьба двух тестов расписания.
-9. **После слияния с `s3-avatars`:** удалить `testEditSaveAvatar` и `testEditSaveAvatarValidationError`, перенести `Feature/ProfileTest.php` в `Feature/Api/`.
+8. **После слияния с `s3-avatars`:** удалить `testEditSaveAvatar` и `testEditSaveAvatarValidationError`, перенести `Feature/ProfileTest.php` в `Feature/Api/`.
 
 ## Критерии приёмки
 
@@ -345,11 +344,4 @@
 - `messages/delete` со своим и чужим активным сообщением: 200, чужое цело в базе и в индексе.
 - Тест блокировки в `messages/delete` падает, если убрать `lockForUpdate()`.
 - `tests/TestCase.php` и `tests/Feature/E2eResetTest.php` не изменены.
-- `make check` зелёный. Он видит только основное рабочее дерево, поэтому ветку для проверки нужно открыть там.
-
-## Открытые вопросы
-
-Оба ждут ответа пользователя.
-
-1. `messages/search` в чужом и неизвестном диалоге отвечает пустым 200 одинаково, утечки нет. Оставить так или перейти на 404, как `messages/chunk`? Рекомендую оставить и записать это в `except` правила `data.foreign-is-404`.
-2. `testSchedule` и `testScheduleDoesNotDependOnTheCache` проверяют настройки, и `no-trivial` требует их удалить. Но без них никто не заметит, что повторы очереди прекратились. Рекомендую оставить оба и добавить в правило исключение для расписания.
+- Все проверки из `make check` зелёные. Основное дерево остаётся на `s3-avatars`: команды запускаются оттуда с `-w /social/.worktrees/rules-fix`, без `make` (см. `environment` в state).

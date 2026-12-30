@@ -205,7 +205,7 @@
 
 - `AddMessageDialogDto::createFromPartnerDto()`: фабрика DTO — принятый слой, а инлайн вынес бы в сервис перестановку четырёх `int`. Исключение нужно типу `?int`.
 - `DialogChannel::join()`, где `$user` перезаписан `Auth::user()`: `CLAUDE.md` разрешает оба способа и просит их не переписывать.
-- `MessagesController::search`, 200 с пустым списком для чужого диалога: отсутствующий диалог отвечает так же, утечки нет. Решение за пользователем, см. вопрос 1.
+- `MessagesController::search`, 200 с пустым списком для чужого диалога: отсутствующий диалог отвечает так же, утечки нет. Пользователь решил оставить, исключение записано в правило.
 - `/broadcasting/auth`, 403: так отвечает Laravel, для чужого и отсутствующего диалога одинаково.
 - `Auth::user()` в `DeleteService` и `MessageRepository`: модель не передаётся, `CLAUDE.md` разрешает оба способа.
 - Модель в приватных методах `PublishService` и `SendService::lockDialogs()`: строка уже загружена, id дал бы лишний запрос.
@@ -239,7 +239,7 @@
 | 7 | После кода | `make openapi`, документы ниже, `make check` |
 
 Правки групп 1–4 в `tests/` идут вместе с кодом группы. Код группы 5 проверяется до удаления `VisibilityTest`.
-Контейнеры видят только основное дерево: `make` запускать там, переключив ветку, а не из `.worktrees`.
+Основное дерево остаётся на `s3-avatars`: команды запускаются оттуда с `-w /social/.worktrees/rules-fix`, без `make` (см. `environment` в state).
 
 Документы группы 7:
 
@@ -247,7 +247,7 @@
 |---|---|
 | `CLAUDE.md:52` | чужой объект всегда 404, без оговорки об эндпоинтах с 403 |
 | `.claude/rules/php/code.yaml:29` | убрать `except` у `code.pass-id-not-model` |
-| `.claude/rules/php/data.yaml:7` | в `except` у `data.foreign-is-404` оставить только удалённый профиль |
+| `.claude/rules/php/data.yaml:7` | из `except` у `data.foreign-is-404` убрать фразу об эндпоинтах с 403 |
 | `skills/architecture/SKILL.md` | `:44` `Randomize`; `:73` проверка владельца — условие запроса; `:74` `fillDefaultAttributes`; раздел Dependency rules, пункты 3 и 8; `:184`, `:187`, `:190` — исправленные долги; список DTO — `RegisterDto` |
 | `skills/storage/SKILL.md` | `:59` блокировки в отправке и удалении; `:102`, `:112`, `:127` `ShouldBeUnique`; `:177` `COLUMNS` |
 | `skills/code-style/SKILL.md:90` | `AccessDeniedHttpException` не используется, чужой объект — 404 |
@@ -272,5 +272,4 @@
 
 ## Open questions
 
-1. `GET /messages/search` для чужого и отсутствующего диалога отвечает 200 с пустым списком: утечки нет, но `data.foreign-is-404` буквально требует 404. Ждёт ответа пользователя. До ответа поведение не меняется. Рекомендация: оставить 200 и записать это в `except` правила.
-2. `../social-frontend` нужно поправить отдельной задачей (`e2e/auth.spec.ts:76`, `make api-sync`): до этого e2e-сценарий 8 падает. Кто и когда это делает?
+1. `../social-frontend` нужно поправить отдельной задачей (`e2e/auth.spec.ts:76`, `make api-sync`): до этого e2e-сценарий 8 падает. Кто и когда это делает?
