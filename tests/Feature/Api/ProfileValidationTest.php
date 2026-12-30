@@ -71,22 +71,25 @@ class ProfileValidationTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string}>
+     * @return array<string, array{string, string}>
      */
-    public static function svgNames(): array
+    public static function wrongAvatars(): array
     {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script>alert(1)</script></svg>';
+
         return [
-            'own extension' => ['avatar.svg'],
-            'extension of an image' => ['avatar.jpg'],
+            'svg' => ['avatar.svg', $svg],
+            'svg with the extension of an allowed image' => ['avatar.jpg', $svg],
+            'webp' => ['avatar.webp', (string) base64_decode('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=', true)],
         ];
     }
 
-    #[DataProvider('svgNames')]
-    public function testSvgAvatarIsRejected(string $name): void
+    #[DataProvider('wrongAvatars')]
+    public function testAvatarOfWrongTypeIsRejected(string $name, string $content): void
     {
         // a real file, because the type of a fake one is guessed by its name, not by its content
-        $path = (string) tempnam(sys_get_temp_dir(), 'svg');
-        file_put_contents($path, '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script>alert(1)</script></svg>');
+        $path = (string) tempnam(sys_get_temp_dir(), 'avatar');
+        file_put_contents($path, $content);
 
         try {
             $this->post('/api/profile/edit/save', [

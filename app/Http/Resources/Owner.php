@@ -20,14 +20,14 @@ class Owner extends AbstractResource
      */
     public function toArray($request): array
     {
-        /** @var UserModel $partner */
-        $partner = $this->resource;
+        /** @var UserModel $owner */
+        $owner = $this->resource;
 
         return [
-            'id' => $partner->id,
-            'firstName' => $partner->first_name,
-            'lastName' => $partner->last_name,
-            'avatar' => Avatar::getUrl($partner->avatar),
+            'id' => $owner->id,
+            'firstName' => $owner->first_name,
+            'lastName' => $owner->last_name,
+            'avatar' => Avatar::getUrl($owner->avatar),
         ];
     }
 }

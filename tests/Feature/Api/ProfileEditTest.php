@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature;
+namespace Tests\Feature\Api;
 
 use App\Helpers\User\Avatar;
 use App\Helpers\User\Visibility;
@@ -14,7 +14,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-class ProfileTest extends TestCase
+class ProfileEditTest extends TestCase
 {
     private const string OLD_AVATAR = 'images/avatars/old.jpg';
 
@@ -109,21 +109,6 @@ class ProfileTest extends TestCase
         $this->assertNull($this->user->about);
     }
 
-    public function testEditSaveAvatar(): void
-    {
-        $userActing = $this->actingAs($this->user);
-        $file = UploadedFile::fake()->image('test-avatar.jpg');
-
-        $data = [
-            'firstName' => 'John',
-            'lastName' => 'Doe',
-            'avatar' => $file,
-        ];
-        $userActing->post('api/profile/edit/save', $data);
-        Storage::assertExists(Avatar::getAvatarRelativePath($file->hashName()));
-        Storage::delete(Avatar::getAvatarRelativePath($file->hashName()));
-    }
-
     public function testSaveWithoutAvatarKeepsTheFile(): void
     {
         $this->useOldAvatar();
@@ -169,23 +154,6 @@ class ProfileTest extends TestCase
 
         $this->assertTrue(Storage::directoryExists(self::OLD_AVATAR));
         $this->assertSame(Avatar::getAvatarRelativePath($file->hashName()), $this->user->refresh()->avatar);
-    }
-
-    public function testEditSaveAvatarValidationError(): void
-    {
-        $userActing = $this->actingAs($this->user);
-        $file = UploadedFile::fake()->create('test-avatar.pdf');
-
-        $notImageData = [
-            'firstName' => 'John',
-            'lastName' => 'Doe',
-            'avatar' => $file,
-        ];
-        $avatarMimes = \implode(', ', Avatar::MIME_TYPES);
-        $response = $userActing->post('api/profile/edit/save', $notImageData);
-        $response->assertJsonValidationErrors(['avatar' => 'The avatar must be an image.']);
-        $response->assertJsonValidationErrors(['avatar' => "The avatar must be a file of type: $avatarMimes."]);
-        Storage::delete(Avatar::getAvatarRelativePath($file->hashName()));
     }
 
     public function testSettingsSave(): void

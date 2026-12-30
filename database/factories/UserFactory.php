@@ -6,8 +6,9 @@ namespace Database\Factories;
 
 use App\Helpers\User\Avatar;
 use App\Models\User;
-use App\Utils\Faker\Provider\PicsumImage;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -16,6 +17,8 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
+    private const int PICTURE_TIMEOUT = 10;
+
     protected $model = User::class;
 
     public function definition(): array
@@ -50,14 +53,19 @@ class UserFactory extends Factory
 
     private function uploadRandomPicture(): string
     {
-        $image = PicsumImage::image(null, 640, 480);
-        if (!\is_string($image)) {
+        try {
+            $response = Http::timeout(self::PICTURE_TIMEOUT)->get('https://picsum.photos/640/480');
+        } catch (ConnectionException) {
+            // seeding has to work offline
             return Avatar::getDefaultAvatar();
         }
 
-        $path = Storage::putFile(Avatar::getAvatarRelativePath(), $image);
-        \unlink($image);
-        if ($path === false) {
+        if (!$response->ok()) {
+            return Avatar::getDefaultAvatar();
+        }
+
+        $path = Avatar::getAvatarRelativePath(Str::random(40) . '.jpg');
+        if (!Storage::put($path, $response->body())) {
             throw new \RuntimeException('Failed to store the avatar');
         }
 
