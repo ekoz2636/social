@@ -1,0 +1,37 @@
+{
+  "pipeline": "fix-code",
+  "task": "rules-fix-tail",
+  "mode": "sequential",
+  "started_at": "2026-12-30",
+  "branch": "s3-avatars",
+  "plan": "step 8 of rules-fix-tests.md and 'Отложено до слияния s3-avatars' of rules-fix-app.md, confirmed by the user",
+  "phases": {
+    "1": {
+      "name": "DIAGNOSIS",
+      "status": "completed"
+    },
+    "2": {
+      "name": "RED_TEAM_PLAN",
+      "status": "completed",
+      "note": "done in rules-fix"
+    },
+    "3": {
+      "name": "FIX",
+      "status": "completed"
+    },
+    "4": {
+      "name": "TESTS",
+      "status": "completed"
+    },
+    "5": {
+      "name": "RED_TEAM_TESTS",
+      "status": "completed"
+    },
+    "6": {
+      "name": "REVIEW",
+      "status": "completed"
+    }
+  },
+  "status": "done",
+  "result": "red-team tests PASS, review PASS (also of the merge 192985d), phpunit 234 tests, 927 assertions, linters and openapi-check clean"
+}

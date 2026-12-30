@@ -121,7 +121,7 @@ Beyond this set: one branch — one case, `.claude/rules/php/tests.yaml`.
 tests/
   TestCase.php        database, index and bucket safeguard, Storage::fake
   Feature/Api/        endpoint tests — put new ones here
-  Feature/            an older layer, MessageIndex, artisan commands
+  Feature/            MessageIndex, the S3 bucket, artisan commands
   Unit/               pure logic following the app/ structure, no database access
 ```
 

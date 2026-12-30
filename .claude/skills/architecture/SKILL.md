@@ -41,7 +41,7 @@ app/
   Events, Broadcasting    MessageSent, DialogChannel
   Rules                   MatchCurrentPassword, NotMatchCurrentPassword
   Console/Commands        Avatars/Upload, Elasticsearch/CreateIndex, E2e/Reset, QueueMessages/{Publish,Requeue}
-  Utils                   Email, Logstash/Logger, Faker
+  Utils                   Email, Logstash/Logger
   Traits                  TimestampsFormat
   Providers
 ```

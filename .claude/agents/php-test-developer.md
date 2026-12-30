@@ -92,7 +92,7 @@ make test
 make check
 ```
 
-`make test` takes no arguments. `--filter ProfileTest` matches two classes (`Tests\Feature` and `Tests\Feature\Api`) — specify the file path.
+`make test` takes no arguments. `--filter DialogTest` matches two classes (`Tests\Feature\Api` and `Tests\Unit\Models`) — specify the file path.
 
 If tests fail, fix them (at most 2 iterations). If the containers are not running, say so in the summary.
 
