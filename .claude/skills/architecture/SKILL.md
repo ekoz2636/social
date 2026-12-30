@@ -27,14 +27,14 @@ Split by technical layer, and within a layer by entity (`User`, `Dialog`, `Messa
 ```
 app/
   Http/Controllers/Api    controllers, base BaseApiController::currentUser()
-  Http/Requests/{User,Message}  FormRequests with typed getters
+  Http/Requests/{User,Dialog,Message}  FormRequests with typed getters
   Http/Resources          flat directory, base AbstractResource
   Http/Middleware         the only one with custom logic is DenyDeleted
   Services/{Message,User} SendService, DeleteService, RegisterService
   Services/QueueMessage   EnqueueService, PublishService, BrokerQueue — messages for RabbitMQ
   Services/Elasticsearch  MessageIndex — the only wrapper around the ES client
   Repositories/{User,Dialog,Message,QueueMessage}  interface + Eloquent implementation
-  Dto/{User,Dialog}       SaveDto, SettingsSaveDto, AddMessageDialogDto
+  Dto/{User,Dialog,Message}  RegisterDto, SaveDto, SettingsSaveDto, AddMessageDialogDto, SentMessagesDto
   Models                  User, Dialog, Message, QueueMessage
   Helpers/User            Visibility, Avatar, DateOfBirth
   Jobs                    MessageAddToIndex, MessagesDeleteFromIndex
@@ -68,7 +68,7 @@ nginx → public/index.php → Http\Kernel
 ```
 
 ### Where the logic lives
-- **Services** — scenarios spanning several entities; one public method named with a verb, no interface. `SendService::send(int $userId, int $dialogId, string $text): Message` takes only the user's own dialog, creates the mirror dialog if it is missing, writes two copies of the message and updates `updated_at` of both dialogs.
+- **Services** — scenarios spanning several entities; one public method named with a verb, no interface. `SendService::send(int $userId, int $dialogId, string $text): SentMessagesDto` takes only the user's own dialog, creates the mirror dialog if it is missing, writes two copies of the message and updates `updated_at` of both dialogs.
 - **Repositories** — queries and writes. `MessageRepository::add()/massDelete()` enqueue the indexing jobs; `UserRepository` also handles avatar files.
 - **Controllers** are thin, but they hold the transactions, enqueuing of the event, the owner condition in `DialogsController::show`, and the application of `Visibility`.
 - **Models** — relations and small behavior: `Dialog::getChannelName()`, `User::isCurrent()`, `setEmailAttribute()`.
@@ -183,7 +183,6 @@ Where the project has two styles (constructors, direct `Model::query()` or a rep
 - The repository boundary is not strict: `DialogsController`, `MessagesController`, `ProfileController::show` and, in places, services access models directly.
 - `RegisterService` bypasses `UserRepository`.
 - `Auth::user()` in `DeleteService`, `MessageRepository`, `User::isCurrent()` — there will be no user in a job or command.
-- `MessageSent` takes the "last message" of the mirror dialog: with concurrent sends, two events may carry the same one.
 - `ProfileController::editSave` changes the avatar file inside the transaction: a rollback will not restore the files.
 - `/broadcasting/auth` does not go through `DenyDeleted`, and `DialogChannel` does not check for a deleted profile.
 - `docs/react-migration-analysis.md` describes the state before the migration.

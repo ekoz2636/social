@@ -29,10 +29,10 @@
     },
     "6": {
       "name": "REVIEW",
-      "status": "in_progress"
+      "status": "completed"
     }
   },
-  "status": "in_progress",
+  "status": "done",
   "artifacts": {
     "app_plan": "plans/rules-fix-app.md",
     "tests_plan": "plans/rules-fix-tests.md",
@@ -54,8 +54,11 @@
     "confirmation_timeout_test": "user: keep testConfirmationTimeoutIsNotSuccess, except in tests.no-trivial"
   },
   "next": [
-    "REVIEW",
-    "delete the auto-memory rules-fix-in-progress"
+    "the user: push and merge into master",
+    "merge master into s3-avatars, conflicts are described in rules-fix-app.md",
+    "docker-compose restart queue reverb once the code is in the main tree",
+    "../social-frontend: e2e/auth.spec.ts:76 and make api-sync",
+    "after the merge with s3-avatars: step 8 of rules-fix-tests.md and \"Отложено\" of rules-fix-app.md"
   ],
   "open": [
     "../social-frontend: e2e/auth.spec.ts:76 expects Access denied for another user's dialog, and make api-sync is needed; who does it and when is not decided",

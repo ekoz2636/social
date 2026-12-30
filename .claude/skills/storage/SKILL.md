@@ -46,7 +46,7 @@ user-invocable: false
 
 ## Repositories and queries
 
-`app/Repositories/{Dialog,Message,QueueMessage,User}/*Repository{,Interface}.php`, `bind` in `RepositoriesServiceProvider`. Add a new method to both the interface and the implementation. Simple selects also exist in controllers, services, the event, the channel and commands.
+`app/Repositories/{Dialog,Message,QueueMessage,User}/*Repository{,Interface}.php`, `bind` in `RepositoriesServiceProvider`. Add a new method to both the interface and the implementation. Simple selects also exist in controllers, services, the channel and commands.
 
 - Start with `Model::query()` / `Model::withTrashed()`, with an explicit `select([...])` in lists. **Add a new column needed in the response to every such `select`** (`DialogRepository::chunk`: the main query, `owner`, `partner`, `latestMessage`; `MessageRepository::chunk`, `searchInDialog`).
 - The partner is always loaded including deleted ones:
@@ -168,7 +168,7 @@ Avatars — `Storage` (default disk), `images/avatars/*`; `users.avatar` holds a
 
 1. A new migration with a working `down()`; a NOT NULL column needs a default or a backfill; an index for each FK; decide `onDelete` explicitly.
 2. Model: `$fillable`, `@property`, a relation with generics.
-3. Explicit `select([...])` in `DialogRepository`, `MessageRepository`, `SendService`, `MessageSent`.
+3. Explicit `select([...])` in `DialogRepository`, `MessageRepository`, `SendService`.
 4. Inserts bypassing Eloquent: `DB::table(...)` in repositories and `MessagesTableSeeder::makeMessages()`.
 5. Message data — in both copies (`SendService`, and `AddMessageDialogDto` if needed).
 6. If others can see the field — the `Visibility::getVisibilityRules()` rules and the Resource.
@@ -193,5 +193,3 @@ Avatars — `Storage` (default disk), `images/avatars/*`; `users.avatar` holds a
 - Accessing Elasticsearch around `MessageIndex`; `dispatch()` or `event()` instead of `EnqueueService::enqueue()`.
 - A new queue without `--queue` in `docker-compose.yml`.
 - `latestMessage` without `latestOfMany()` already selects all messages of the dialogs on eager loading — do not repeat this technique.
-- The race on the first send (two requests create a copy of the dialog) is not handled — take it into account when changing `SendService`.
-- `DeleteService` checks the owner only for non-deleted messages, while `massDelete()` updates all the ids passed in.
