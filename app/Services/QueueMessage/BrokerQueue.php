@@ -10,7 +10,7 @@ use PhpAmqpLib\Channel\AMQPChannel;
 use VladimirYuldashev\LaravelQueueRabbitMQ\Queue\RabbitMQQueue;
 
 /**
- * Pushes jobs to the queue and makes sure that RabbitMQ has accepted them. Must be a singleton.
+ * Must be a singleton.
  */
 class BrokerQueue
 {
@@ -21,12 +21,8 @@ class BrokerQueue
 
     private ?string $rejection = null;
 
-    /**
-     * An exception means that the message has not been accepted.
-     */
     public function push(ShouldQueue $job, string $queue): void
     {
-        // the connection is not kept: Queue::fake() replaces it in tests
         $connection = Queue::connection();
         if (!$connection instanceof RabbitMQQueue) {
             $connection->push($job, '', $queue);
@@ -45,7 +41,7 @@ class BrokerQueue
     private function getConfirmedChannel(RabbitMQQueue $connection): AMQPChannel
     {
         $channel = $connection->getChannel();
-        // the driver returns a closed channel as it is; a live one must not be replaced, a worker acknowledges its job there
+        // a live channel must stay: the worker acknowledges its job there
         if (!$channel->is_open() || !$connection->getConnection()->isConnected()) {
             $channel = $connection->getChannel(true);
         }
@@ -54,7 +50,7 @@ class BrokerQueue
             return $channel;
         }
 
-        // without the handlers both cases look like a success
+        // without them a rejection looks like a success
         $channel->set_nack_handler(function (): void {
             $this->rejection = 'the broker refused it';
         });

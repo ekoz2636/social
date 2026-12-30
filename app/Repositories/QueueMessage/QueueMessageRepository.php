@@ -18,7 +18,7 @@ class QueueMessageRepository implements QueueMessageRepositoryInterface
     {
         $now = $this->now();
 
-        // the conflict columns are not passed: PostgreSQL does not match them with a partial index
+        // no conflict columns: a partial index would not match them
         $id = DB::table(new QueueMessage()->getTable())
             ->insertOrIgnoreReturning([
                 'queue' => $queue,
@@ -137,7 +137,7 @@ class QueueMessageRepository implements QueueMessageRepositoryInterface
     }
 
     /**
-     * The message may have been taken again after the lease expired: a late process must not overwrite the newer attempt.
+     * A late process must not overwrite a newer attempt.
      *
      * @param array<string, string> $values
      */
@@ -150,9 +150,6 @@ class QueueMessageRepository implements QueueMessageRepositoryInterface
             ->update([...$values, QueueMessage::UPDATED_AT => $this->now()]) > 0;
     }
 
-    /**
-     * The time of the application, not of the database: tests replace it.
-     */
     private function now(): string
     {
         return $this->format(Carbon::now());

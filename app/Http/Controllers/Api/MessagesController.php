@@ -107,7 +107,6 @@ class MessagesController extends BaseApiController
 
             // read after sending: SendService creates the partner dialog if it did not exist
             $event = new MessageSent(Dialog::query()->findOrFail($request->getDialogId()), $sent->getPartnerMessage());
-            // what event() does, but the message is saved together with the data
             $this->enqueueService->enqueue(new BroadcastEvent($event), 'default');
 
             return $sent;

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 interface QueueMessageRepositoryInterface
 {
     /**
-     * @return int|null null if the same message is already waiting in the queue
+     * @return int|null null for a duplicate
      */
     public function add(string $queue, string $body, string $bodyHash): ?int;
 
@@ -21,16 +21,12 @@ interface QueueMessageRepositoryInterface
     public function getDueIds(int $maxAttempts, int $limit): array;
 
     /**
-     * Messages that have no attempts left but have not been finished: the last attempt was interrupted.
-     *
      * @return Collection<int, QueueMessage>
      */
     public function getExhausted(int $maxAttempts): Collection;
 
     /**
-     * Starts an attempt.
-     *
-     * @return QueueMessage|null null if the message is not due, for example another process has taken it
+     * @return QueueMessage|null null if another process has it
      */
     public function claim(int $id, int $leaseMinutes): ?QueueMessage;
 
@@ -39,13 +35,10 @@ interface QueueMessageRepositoryInterface
     public function markAttempted(int $id, int $attempts, string $error, Carbon $availableAt): void;
 
     /**
-     * @return bool false if another process has already finished the message or taken it again
+     * @return bool false if another process has it
      */
     public function markFailed(int $id, int $attempts, string $error): bool;
 
-    /**
-     * @return int number of the messages that will be published again
-     */
     public function requeueFailed(): int;
 
     public function countFailed(): int;

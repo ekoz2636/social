@@ -24,14 +24,13 @@ use VladimirYuldashev\LaravelQueueRabbitMQ\Queue\QueueConfig;
 use VladimirYuldashev\LaravelQueueRabbitMQ\Queue\RabbitMQQueue;
 
 /**
- * The only test with mocks: there is no RabbitMQ in CI, and a refusal of the broker cannot be caused on purpose.
- * Only the classes of the driver are replaced.
+ * The only test with mocks: CI has no RabbitMQ.
  */
 class BrokerQueueTest extends TestCase
 {
     private const string QUEUE = 'messagesDeleteFromIndex';
 
-    /** @var list<string> calls to the driver in the order they were made */
+    /** @var list<string> */
     private array $calls = [];
 
     public function testConfirmModeIsTurnedOnOncePerChannel(): void
@@ -61,7 +60,6 @@ class BrokerQueueTest extends TestCase
 
         $this->assertRejected($brokerQueue, 'the broker refused it');
 
-        // the refusal belongs to that message only
         $brokerQueue->push($this->job(), self::QUEUE);
         $this->assertSame('wait 3', \end($this->calls));
     }
@@ -120,9 +118,6 @@ class BrokerQueueTest extends TestCase
         ];
     }
 
-    /**
-     * A late reply would be taken for the reply to the next request, so the worker must not go on with the same channel.
-     */
     public function testWorkerStopsAfterTimeout(): void
     {
         $channel = $this->createMock(AMQPChannel::class);
@@ -136,16 +131,13 @@ class BrokerQueueTest extends TestCase
             $reason = $event->reason;
         });
 
-        // stopWhenEmpty only keeps the test from running forever if the timeout is ignored
+        // stopWhenEmpty: a failure must not run forever
         $status = $this->app->make('queue.worker')->daemon('stub', self::QUEUE, new WorkerOptions(sleep: 0, stopWhenEmpty: true));
 
         $this->assertSame(WorkerStopReason::LostConnection, $reason);
         $this->assertSame(0, $status);
     }
 
-    /**
-     * Without the timeout a hung broker would block the request; with one above the read timeout the driver does not connect.
-     */
     public function testReplyOfTheBrokerIsNotAwaitedForever(): void
     {
         $config = ConfigFactory::make(config()->array('queue.connections.rabbitmq'));
@@ -173,8 +165,8 @@ class BrokerQueueTest extends TestCase
     }
 
     /**
-     * @param list<bool> $nacks   whether the broker refuses the first, second and following messages
-     * @param list<bool> $returns the same for messages that no queue has received
+     * @param list<bool> $nacks   for each message
+     * @param list<bool> $returns for each message
      */
     private function channel(bool $isOpen = true, array $nacks = [], array $returns = []): AMQPChannel & MockObject
     {
@@ -208,7 +200,7 @@ class BrokerQueueTest extends TestCase
     }
 
     /**
-     * @param AMQPChannel|null $newChannel what the driver opens instead of the first channel; null if it must not be asked to
+     * @param AMQPChannel|null $newChannel null if it must not be opened
      */
     private function useDriver(AMQPChannel $channel, ?AMQPChannel $newChannel = null, bool $isConnected = true): void
     {

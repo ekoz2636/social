@@ -30,9 +30,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
-/**
- * The queue is "sync": a successful publication means that the job has been executed.
- */
 class QueueMessagesTest extends TestCase
 {
     private const string SEND_URL = '/api/messages/send';
@@ -54,7 +51,7 @@ class QueueMessagesTest extends TestCase
     {
         parent::setUp();
 
-        // the tests count all rows, and an interrupted run may have left some
+        // an interrupted run may have left rows
         QueueMessage::query()->delete();
 
         $this->user = User::factory()->create(['deleted_at' => null]);
@@ -140,15 +137,11 @@ class QueueMessagesTest extends TestCase
         $this->assertSame([], $this->rows());
         Queue::assertNotPushed(MessagesDeleteFromIndex::class);
 
-        // the id of the rolled back message does not get in the way of the next one
         $this->enqueue($this->goodJob());
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::SUCCESS, 1]], $this->rows());
         Queue::assertPushedTimes(MessagesDeleteFromIndex::class, 1);
     }
 
-    /**
-     * The data and the queue messages are saved together or not at all.
-     */
     public function testSendIsRolledBackIfItsQueueMessageCannotBeWritten(): void
     {
         $inserts = 0;
@@ -174,7 +167,6 @@ class QueueMessagesTest extends TestCase
         $this->send()->assertCreated()->assertJsonPath('data.text', self::WORD);
 
         $this->assertSame(2, Message::query()->whereIn('owner_id', [$this->user->id, $this->partner->id])->count());
-        // only the message that has discovered the failure loses an attempt
         $this->assertSame([
             [self::ADD_QUEUE, QueueMessage::ATTEMPTED, 1],
             [self::ADD_QUEUE, QueueMessage::AVAILABLE, 0],
@@ -182,7 +174,6 @@ class QueueMessagesTest extends TestCase
         ], $this->rows());
         $this->assertStringStartsWith('PhpAmqpLib\Exception\\', (string) $this->first()->last_error);
 
-        // so does each run of the command
         $this->publish();
         $this->assertSame([
             [self::ADD_QUEUE, QueueMessage::ATTEMPTED, 1],
@@ -190,7 +181,6 @@ class QueueMessagesTest extends TestCase
             ['default', QueueMessage::AVAILABLE, 0],
         ], $this->rows());
 
-        // the broker is back
         config(['queue.default' => 'sync']);
         $this->travelTo('2026-01-05 12:01:02');
         $this->publish();
@@ -232,9 +222,6 @@ class QueueMessagesTest extends TestCase
         ];
     }
 
-    /**
-     * PostgreSQL rejects such a text, and the error would reach the client.
-     */
     public function testErrorTextIsCleaned(): void
     {
         $this->failJobs(MessagesDeleteFromIndex::class, static fn(): \Throwable => new \RuntimeException("a\0b\xFF" . \str_repeat('я', 2000)));
@@ -255,7 +242,6 @@ class QueueMessagesTest extends TestCase
         $this->assertAttempt(1, '2026-01-05 12:01:00');
 
         $schedule = [
-            // the last second when it is too early, the run that takes the message, the next attempt
             ['2026-01-05 12:00:59', '2026-01-05 12:01:02', '2026-01-05 12:03:00'],
             ['2026-01-05 12:02:59', '2026-01-05 12:03:02', '2026-01-05 12:08:00'],
             ['2026-01-05 12:07:59', '2026-01-05 12:08:02', '2026-01-05 12:38:00'],
@@ -280,7 +266,6 @@ class QueueMessagesTest extends TestCase
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::FAILED, 5]], $this->rows());
         $this->assertSame('RuntimeException: Broken', $this->first()->last_error);
 
-        // a failed message is never taken again
         $this->travelTo('2026-01-06 12:38:02');
         $this->publish();
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::FAILED, 5]], $this->rows());
@@ -326,7 +311,7 @@ class QueueMessagesTest extends TestCase
 
         DB::transaction(function (): void {
             $this->enqueue($this->goodJob());
-            // the transaction must stay usable: in PostgreSQL a violated index would abort it
+            // a violated index would abort the transaction
             $this->createMessage();
         });
 
@@ -378,7 +363,6 @@ class QueueMessagesTest extends TestCase
 
     public function testEqualTextsAreNotDuplicates(): void
     {
-        // nothing is finished between the requests, so the index would drop a duplicate
         $this->breakBroker();
 
         $this->send()->assertCreated();
@@ -387,19 +371,15 @@ class QueueMessagesTest extends TestCase
         $this->assertCount(6, $this->rows());
     }
 
-    /**
-     * Two processes cannot be raced here, so a second connection plays the parallel one
-     * right before the statement that takes the message.
-     */
+    /** The second connection plays a parallel process. */
     public function testMessageTakenByParallelProcessIsNotClaimed(): void
     {
         $id = $this->createRow(QueueMessage::AVAILABLE)->id;
         $repository = $this->app->make(QueueMessageRepositoryInterface::class);
 
-        // the same database as the default connection, so the guard of TestCase covers it too
         $default = config()->string('database.default');
         config(['database.connections.' . self::SECOND_CONNECTION => config()->array("database.connections.{$default}")]);
-        // a claim that locks the row first must fail here, not hang
+        // fail instead of hanging on a lock
         DB::connection(self::SECOND_CONNECTION)->statement("set lock_timeout = '1s'");
 
         $parallel = null;
@@ -468,9 +448,6 @@ class QueueMessagesTest extends TestCase
         Queue::assertNotPushed(MessagesDeleteFromIndex::class);
     }
 
-    /**
-     * The last attempt outlived its lease, and the command of another process has already finished the message.
-     */
     public function testFinishedMessageIsNotOverwrittenByTheLateProcess(): void
     {
         $this->createRow(QueueMessage::ATTEMPTED, attempts: 4);
@@ -577,12 +554,9 @@ class QueueMessagesTest extends TestCase
         $this->assertStringContainsString('QueueMessage', \implode(' ', \array_keys($expressions)));
     }
 
-    /**
-     * The pause signal is read from the cache before anything is run: without Redis the scheduler would stop.
-     */
     public function testScheduleDoesNotDependOnTheCache(): void
     {
-        // the property is static, another test may have changed it
+        // static: another test may have changed it
         Schedule::$pausable = true;
 
         $this->app->make(Schedule::class);
@@ -594,7 +568,6 @@ class QueueMessagesTest extends TestCase
     {
         $kept = $this->createMessage();
         $deleted = $this->createMessage();
-        // the job is written before the message is deleted and is executed after it
         DB::transaction(function () use ($kept, $deleted): void {
             $this->enqueue(new MessageAddToIndex($kept), self::ADD_QUEUE);
             $this->enqueue(new MessageAddToIndex($deleted), self::ADD_QUEUE);
@@ -633,17 +606,12 @@ class QueueMessagesTest extends TestCase
         return \trim(Artisan::output());
     }
 
-    /**
-     * Deletes from the index an id that is not there, so it can be executed any number of times.
-     */
     private function goodJob(): MessagesDeleteFromIndex
     {
         return new MessagesDeleteFromIndex([self::UNKNOWN_ID]);
     }
 
-    /**
-     * Nothing listens on the port: a real refusal, and the working RabbitMQ is not touched.
-     */
+    /** A closed port, not the working RabbitMQ. */
     private function breakBroker(): void
     {
         config([
@@ -655,9 +623,7 @@ class QueueMessagesTest extends TestCase
     }
 
     /**
-     * Selected by the name: "sync" does not tell the job its queue.
-     *
-     * @param class-string            $name      class of the job or of the broadcast event
+     * @param class-string            $name
      * @param \Closure(): \Throwable $exception
      */
     private function failJobs(string $name, \Closure $exception): void
@@ -680,9 +646,6 @@ class QueueMessagesTest extends TestCase
         ]);
     }
 
-    /**
-     * A row as if it had been left by earlier attempts; by default it is already due.
-     */
     private function createRow(
         string $status,
         int $attempts = 0,
@@ -718,7 +681,7 @@ class QueueMessagesTest extends TestCase
     }
 
     /**
-     * @return list<array{string, string, int}> queue, status and attempts in the order of sending
+     * @return list<array{string, string, int}> queue, status, attempts
      */
     private function rows(): array
     {

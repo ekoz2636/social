@@ -30,9 +30,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        // remembers the channel that is already in the confirm mode
         $this->app->singleton(BrokerQueue::class);
-        // collects the messages of one transaction
         $this->app->singleton(EnqueueService::class);
     }
 }

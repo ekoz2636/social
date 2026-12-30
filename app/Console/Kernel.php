@@ -27,10 +27,10 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // the pause signal is read from the cache: without Redis no command would be run at all
+        // otherwise nothing runs without Redis
         Schedule::withoutInterruptionPolling();
 
-        // no withoutOverlapping(): a message is taken by one process only, and the lock would depend on Redis
+        // no withoutOverlapping(): its lock needs Redis
         $schedule->command(Publish::class)->everyMinute();
         $schedule->command('model:prune', ['--model' => [QueueMessage::class]])->daily();
     }

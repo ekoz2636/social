@@ -39,7 +39,6 @@ class PublishService
                 $this->brokerQueue->push($this->restoreJob($queueMessage), $queueMessage->queue);
             } catch (\Throwable $exception) {
                 $this->registerFailure($queueMessage, $exception);
-                // nobody has tried to send the rest, so they do not lose an attempt
                 if ($this->isBrokerUnavailable($exception)) {
                     return;
                 }
@@ -51,9 +50,6 @@ class PublishService
         }
     }
 
-    /**
-     * Finishes messages whose last attempt was interrupted: nothing else would take them.
-     */
     public function failExhausted(): void
     {
         foreach ($this->queueMessageRepository->getExhausted(config()->integer('queue.messages.max_attempts')) as $queueMessage) {
@@ -65,7 +61,6 @@ class PublishService
     {
         $body = \base64_decode($queueMessage->body, true);
         $job = $body === false ? null : \unserialize($body);
-        // the class of the job may have been renamed or deleted since the message was written
         if (!$job instanceof ShouldQueue) {
             throw new \RuntimeException('Body of the message is not a job');
         }
@@ -89,12 +84,11 @@ class PublishService
 
     private function fail(QueueMessage $queueMessage, string $error): void
     {
-        // another process has the message now, its result is the one to report
         if (!$this->queueMessageRepository->markFailed($queueMessage->id, $queueMessage->attempts, $error)) {
             return;
         }
 
-        // without the body: it contains the text of private messages
+        // no body: it contains private messages
         Log::error('Queue message has failed', [
             'id' => $queueMessage->id,
             'queue' => $queueMessage->queue,
@@ -110,9 +104,7 @@ class PublishService
         return config()->integer('queue.messages.pauses.' . \min($attempts - 1, $lastIndex));
     }
 
-    /**
-     * PostgreSQL rejects NUL and broken UTF-8, and then the error would reach the client.
-     */
+    /** PostgreSQL rejects NUL and broken UTF-8. */
     private function getErrorText(\Throwable $exception): string
     {
         $text = \str_replace("\0", '', \mb_scrub($exception::class . ': ' . $exception->getMessage()));
@@ -120,9 +112,7 @@ class PublishService
         return \mb_substr($text, 0, self::MAX_ERROR_LENGTH);
     }
 
-    /**
-     * A closed channel is the only error of the protocol that is caused by the message itself.
-     */
+    /** A channel error is caused by the message itself. */
     private function isBrokerUnavailable(\Throwable $exception): bool
     {
         return $exception instanceof AMQPExceptionInterface && !$exception instanceof AMQPProtocolChannelException;

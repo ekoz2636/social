@@ -9,7 +9,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Replaces dispatch() and event(). Must be a singleton: it collects the messages of one transaction.
+ * Must be a singleton: collects the messages of one transaction.
  */
 class EnqueueService
 {
@@ -22,10 +22,7 @@ class EnqueueService
     ) {}
 
     /**
-     * Writes the job in the current transaction and publishes it after the commit.
-     *
-     * A job equal to one that is still waiting is dropped. So do not use it for jobs like "recalculate X":
-     * the first one may have already read the old data.
+     * Drops duplicates of unfinished jobs, so it does not suit jobs like "recalculate X".
      */
     public function enqueue(ShouldQueue $job, string $queue): void
     {

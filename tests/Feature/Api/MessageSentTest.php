@@ -66,12 +66,10 @@ class MessageSentTest extends TestCase
 
     public function testEventCarriesTheSentMessageWhenNewerOneExists(): void
     {
-        // a newer message appears in the partner dialog after both copies are written and before the event is built.
-        // The same connection: another one would wait for the locked dialogs
+        // a newer message appears before the event is built
         $newer = null;
         $inserts = 0;
         Event::listen(QueryExecuted::class, function (QueryExecuted $query) use (&$newer, &$inserts): void {
-            // the insert of the newer message is the third one, so it does not create another
             if (!\str_starts_with($query->sql, 'insert into "messages"') || ++$inserts !== 2) {
                 return;
             }

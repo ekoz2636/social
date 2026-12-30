@@ -111,8 +111,7 @@ services:
       - elasticsearch
     restart: always
 
-  # publishes the messages RabbitMQ has not accepted at once (queue_messages);
-  # every run is a new process, no restart is needed after changes in the PHP code
+  # retries queue_messages; no restart needed after code changes
   scheduler:
     container_name: social-scheduler
     image: php-fpm
