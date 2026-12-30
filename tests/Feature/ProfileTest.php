@@ -54,6 +54,7 @@ class ProfileTest extends TestCase
         $response = $userActing->post('api/profile/edit/save', $data);
 
         $response->assertJsonFragment($data);
+        $this->user->refresh();
         $this->assertEquals($data['firstName'], $this->user->first_name);
         $this->assertEquals($data['lastName'], $this->user->last_name);
     }
@@ -88,6 +89,7 @@ class ProfileTest extends TestCase
         $response = $userActing->post('api/profile/edit/save', $data);
 
         $response->assertJsonFragment($data);
+        $this->user->refresh();
         $dateOfBirth = Carbon::createFromFormat('Y-m-d', (string) $this->user->date_of_birth);
         $this->assertNotNull($dateOfBirth);
         $this->assertEquals($data['dayOfBirth'], $dateOfBirth->day);
@@ -110,6 +112,7 @@ class ProfileTest extends TestCase
         ]);
 
         $response->assertOk();
+        $this->user->refresh();
         $this->assertEquals('2000-03-22', $this->user->date_of_birth);
     }
 
@@ -126,6 +129,7 @@ class ProfileTest extends TestCase
         ]);
 
         $response->assertOk();
+        $this->user->refresh();
         $this->assertNull($this->user->date_of_birth);
         $this->assertNull($this->user->about);
     }
@@ -200,6 +204,7 @@ class ProfileTest extends TestCase
             'new_password_confirmation' => $newPassword,
         ];
         $userActing->post('api/profile/settings/change-password', $data);
+        $this->user->refresh();
         $this->assertTrue(Hash::check($newPassword, $this->user->password));
     }
 
@@ -254,6 +259,7 @@ class ProfileTest extends TestCase
             'visibilityMode' => $visibilityMode,
         ];
         $userActing->post('api/profile/settings/save', $data);
+        $this->user->refresh();
         $this->assertEquals($email, $this->user->email);
         $this->assertEquals($visibilityMode, $this->user->visibility_mode);
     }

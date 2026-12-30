@@ -98,7 +98,10 @@ class DialogTest extends TestCase
 
     public function testForeignDialog(): void
     {
-        $this->actingAs($this->partner)->get("/api/dialogs/{$this->dialog->id}")->assertForbidden();
+        $this->actingAs($this->partner)
+            ->get("/api/dialogs/{$this->dialog->id}")
+            ->assertNotFound()
+            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$this->dialog->id}");
     }
 
     public function testNotFound(): void
@@ -160,14 +163,22 @@ class DialogTest extends TestCase
     {
         $this->actingAs($this->partner);
 
-        $this->post('/api/dialogs/delete', ['id' => $this->dialog->id])->assertForbidden()->assertJsonStructure(['message']);
+        $this->post('/api/dialogs/delete', ['id' => $this->dialog->id])
+            ->assertNotFound()
+            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$this->dialog->id}");
         $this->assertNotSoftDeleted($this->dialog);
-        $this->post('/api/dialogs/delete', ['id' => 999999999])->assertForbidden();
+        $this->post('/api/dialogs/delete', ['id' => 999999999])
+            ->assertNotFound()
+            ->assertJsonPath('message', 'No query results for model [App\Models\Dialog] 999999999');
 
         $this->dialog->delete();
-        $this->post('/api/dialogs/restore', ['id' => $this->dialog->id])->assertForbidden()->assertJsonStructure(['message']);
+        $this->post('/api/dialogs/restore', ['id' => $this->dialog->id])
+            ->assertNotFound()
+            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$this->dialog->id}");
         $this->assertSoftDeleted($this->dialog);
-        $this->post('/api/dialogs/restore', ['id' => 999999999])->assertForbidden();
+        $this->post('/api/dialogs/restore', ['id' => 999999999])
+            ->assertNotFound()
+            ->assertJsonPath('message', 'No query results for model [App\Models\Dialog] 999999999');
     }
 
     public function testDeletedPartner(): void

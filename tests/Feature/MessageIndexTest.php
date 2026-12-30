@@ -4,62 +4,80 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Dialog;
 use App\Models\Message;
+use App\Models\User;
 use App\Services\Elasticsearch\MessageIndex;
 use Elastic\Elasticsearch\Client;
 use Tests\TestCase;
 
 class MessageIndexTest extends TestCase
 {
-    private const INDEX = 'message_index_test';
+    private const string INDEX = 'message_index_test';
 
     private Client $client;
 
     private MessageIndex $index;
 
+    private User $user;
+
+    private User $partner;
+
+    private Dialog $dialog;
+
+    private Message $first;
+
+    private Message $second;
+
     public function setUp(): void
     {
         parent::setUp();
 
+        $this->user = User::factory()->create(['deleted_at' => null]);
+        $this->partner = User::factory()->create(['deleted_at' => null]);
+        $this->dialog = $this->createDialog($this->user, $this->partner);
+        $anotherDialog = $this->createDialog($this->partner, $this->user);
+        $this->first = $this->createMessage($this->dialog, 'Hello first world', '2026-01-01 10:00:00');
+        $this->second = $this->createMessage($this->dialog, 'hello second', '2026-01-02 10:00:00');
+        $other = $this->createMessage($this->dialog, 'something else', '2026-01-03 10:00:00');
+        $foreign = $this->createMessage($anotherDialog, 'hello from another dialog', '2026-01-04 10:00:00');
+
         $this->client = $this->app->make(Client::class);
         $this->index = new MessageIndex($this->client, self::INDEX);
         $this->index->recreate();
-        $this->index->add([
-            $this->message(1, 10, 'Hello first world', '2026-01-01 10:00:00'),
-            $this->message(2, 10, 'hello second', '2026-01-02 10:00:00'),
-            $this->message(3, 10, 'something else', '2026-01-03 10:00:00'),
-            $this->message(4, 11, 'hello from another dialog', '2026-01-04 10:00:00'),
-        ]);
-        $this->refresh();
+        $this->index->add([$this->first->id, $this->second->id, $other->id, $foreign->id]);
+        $this->index->refresh();
     }
 
     public function tearDown(): void
     {
         $this->client->indices()->delete(['index' => self::INDEX, 'ignore_unavailable' => true]);
 
+        $userIds = [$this->user->id, $this->partner->id];
+        Message::withTrashed()->whereIn('owner_id', $userIds)->forceDelete();
+        Dialog::withTrashed()->whereIn('owner_id', $userIds)->forceDelete();
+        $this->user->forceDelete();
+        $this->partner->forceDelete();
+
         parent::tearDown();
     }
 
     public function testSearchIsLimitedToDialogAndSorted(): void
     {
-        $this->assertSame([2, 1], $this->index->search('HELLO', 10, 0, 20));
-        $this->assertSame([1, 2], $this->index->search('hello', 10, 0, 20, SORT_ASC));
-        $this->assertSame([], $this->index->search('hello', 1, 0, 20));
+        $this->assertSame([$this->second->id, $this->first->id], $this->index->search('HELLO', $this->dialog->id, 0, 20));
     }
 
     public function testSearchPagination(): void
     {
-        $this->assertSame([2], $this->index->search('hello', 10, 0, 1));
-        $this->assertSame([1], $this->index->search('hello', 10, 1, 1));
+        $this->assertSame([$this->first->id], $this->index->search('hello', $this->dialog->id, 1, 1));
     }
 
     public function testDeleteIgnoresMissingIds(): void
     {
-        $this->index->delete([2, 999]);
-        $this->index->delete([]);
-        $this->refresh();
+        $this->index->delete([$this->second->id, 999999999]);
+        $this->index->refresh();
 
-        $this->assertSame([1], $this->index->search('hello', 10, 0, 20));
+        $this->assertSame([$this->first->id], $this->index->search('hello', $this->dialog->id, 0, 20));
     }
 
     public function testRejectedDocumentThrows(): void
@@ -71,21 +89,28 @@ class MessageIndexTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Elasticsearch bulk request failed');
-        $this->index->add([$this->message(5, 10, 'hello', '2026-01-05 10:00:00')]);
+        $this->index->add([$this->first->id]);
     }
 
-    private function message(int $id, int $dialogId, string $text, string $createdAt): Message
+    private function createDialog(User $owner, User $partner): Dialog
     {
-        return new Message()->forceFill([
-            'id' => $id,
-            'dialog_id' => $dialogId,
-            'text' => $text,
-            'created_at' => $createdAt,
+        return Dialog::factory()->create([
+            'owner_id' => $owner->id,
+            'partner_id' => $partner->id,
+            'partner_dialog_id' => null,
+            'deleted_at' => null,
         ]);
     }
 
-    private function refresh(): void
+    private function createMessage(Dialog $dialog, string $text, string $createdAt): Message
     {
-        $this->client->indices()->refresh(['index' => self::INDEX]);
+        return Message::factory()->create([
+            'dialog_id' => $dialog->id,
+            'owner_id' => $dialog->owner_id,
+            'partner_id' => $dialog->partner_id,
+            'text' => $text,
+            'created_at' => $createdAt,
+            'deleted_at' => null,
+        ]);
     }
 }

@@ -11,16 +11,13 @@ use Illuminate\Validation\Rule;
 
 class SettingsSaveRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * An empty email means "do not change it".
+     * Emails are stored in lower case, so a taken email must be searched in lower case too.
      */
     protected function prepareForValidation(): void
     {
@@ -37,11 +34,14 @@ class SettingsSaveRequest extends FormRequest
     {
         return [
             /** @var 0|1|2 */
-            'visibilityMode' => ['required', Rule::in(\array_keys(Visibility::getVisibilityOptions()))],
+            'visibilityMode' => ['required', Rule::in([Visibility::VISIBILITY_INVISIBLE, Visibility::VISIBILITY_PRIVATE, Visibility::VISIBILITY_VISIBLE])],
             'email' => ['nullable', 'email', Rule::unique('users', 'email')->ignore(Auth::id())],
         ];
     }
 
+    /**
+     * An empty email means "do not change it".
+     */
     public function getEmail(): ?string
     {
         return $this->input('email') !== null ? $this->string('email')->toString() : null;

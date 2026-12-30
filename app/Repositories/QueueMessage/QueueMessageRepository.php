@@ -7,6 +7,7 @@ namespace App\Repositories\QueueMessage;
 use App\Models\QueueMessage;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 class QueueMessageRepository implements QueueMessageRepositoryInterface
@@ -68,8 +69,7 @@ class QueueMessageRepository implements QueueMessageRepositoryInterface
 
     public function claim(int $id, int $leaseMinutes): ?QueueMessage
     {
-        // one conditional statement instead of a row lock: a parallel process waits for it,
-        // checks the condition again and no longer finds the row
+        // a conditional UPDATE, not a row lock: a parallel process rechecks the condition and finds nothing
         $claimed = QueueMessage::query()
             ->where('id', $id)
             ->whereIn('status', QueueMessage::UNFINISHED)
@@ -83,47 +83,43 @@ class QueueMessageRepository implements QueueMessageRepositoryInterface
         return $claimed === 0 ? null : QueueMessage::query()->findOrFail($id);
     }
 
-    public function markSuccess(QueueMessage $queueMessage): void
+    public function markSuccess(int $id, int $attempts): void
     {
-        $this->finishAttempt($queueMessage, ['status' => QueueMessage::SUCCESS]);
+        $this->finishAttempt($id, $attempts, ['status' => QueueMessage::SUCCESS]);
     }
 
-    public function markAttempted(QueueMessage $queueMessage, string $error, Carbon $availableAt): void
+    public function markAttempted(int $id, int $attempts, string $error, Carbon $availableAt): void
     {
-        $this->finishAttempt($queueMessage, [
+        $this->finishAttempt($id, $attempts, [
             'status' => QueueMessage::ATTEMPTED,
             'last_error' => $error,
             'available_at' => $this->format($availableAt),
         ]);
     }
 
-    public function markFailed(QueueMessage $queueMessage, string $error): bool
+    public function markFailed(int $id, int $attempts, string $error): bool
     {
-        return $this->finishAttempt($queueMessage, ['status' => QueueMessage::FAILED, 'last_error' => $error]);
+        return $this->finishAttempt($id, $attempts, ['status' => QueueMessage::FAILED, 'last_error' => $error]);
     }
 
     public function requeueFailed(): int
     {
         $requeued = 0;
         $messages = QueueMessage::query()
-            ->select(['id', 'queue', 'body_hash'])
+            ->select(['id'])
             ->where('status', QueueMessage::FAILED)
             ->lazyById(self::CHUNK_SIZE);
 
         foreach ($messages as $message) {
-            // the unique index allows only one unfinished message with the same body
-            $isWaiting = QueueMessage::query()
-                ->where('queue', $message->queue)
-                ->where('body_hash', $message->body_hash)
-                ->whereIn('status', QueueMessage::UNFINISHED)
-                ->exists();
-            if ($isWaiting) {
-                continue;
-            }
-
             $requeued += QueueMessage::query()
                 ->where('id', $message->id)
                 ->where('status', QueueMessage::FAILED)
+                // the unique index allows only one unfinished message with the same body
+                ->whereNotExists(static fn(Builder $query) => $query
+                    ->from('queue_messages', 'waiting')
+                    ->whereColumn('waiting.queue', 'queue_messages.queue')
+                    ->whereColumn('waiting.body_hash', 'queue_messages.body_hash')
+                    ->whereIn('waiting.status', QueueMessage::UNFINISHED))
                 ->update([
                     'status' => QueueMessage::AVAILABLE,
                     'attempts' => 0,
@@ -145,12 +141,12 @@ class QueueMessageRepository implements QueueMessageRepositoryInterface
      *
      * @param array<string, string> $values
      */
-    private function finishAttempt(QueueMessage $queueMessage, array $values): bool
+    private function finishAttempt(int $id, int $attempts, array $values): bool
     {
         return QueueMessage::query()
-            ->where('id', $queueMessage->id)
-            ->where('status', $queueMessage->status)
-            ->where('attempts', $queueMessage->attempts)
+            ->where('id', $id)
+            ->whereIn('status', QueueMessage::UNFINISHED)
+            ->where('attempts', $attempts)
             ->update([...$values, QueueMessage::UPDATED_AT => $this->now()]) > 0;
     }
 

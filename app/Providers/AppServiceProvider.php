@@ -19,8 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        // the reply that comes after a timeout is taken for the reply to the next request, so the channel of the worker
-        // is no longer usable; on a lost connection the worker exits, and docker starts it again
+        // after a timeout the replies get mixed up, so the worker must exit; docker starts it again
         LostConnectionDetector::detectUsing(static fn(\Throwable $exception): bool => $exception instanceof AMQPTimeoutException);
     }
 

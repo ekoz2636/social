@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
@@ -70,7 +69,7 @@ class MessagesTest extends TestCase
             'deleted_at' => null,
         ]);
         try {
-            $this->app->make(MessageIndex::class)->add([$this->message]);
+            $this->app->make(MessageIndex::class)->add([$this->message->id]);
         } catch (NoNodeAvailableException $exception) {
         }
 
@@ -83,7 +82,7 @@ class MessagesTest extends TestCase
             'deleted_at' => null,
         ]);
         try {
-            $this->app->make(MessageIndex::class)->add([$this->partnerMessage]);
+            $this->app->make(MessageIndex::class)->add([$this->partnerMessage->id]);
         } catch (NoNodeAvailableException $exception) {
         }
     }
@@ -311,8 +310,8 @@ class MessagesTest extends TestCase
     {
         $text = 'test text send 321';
         $responseWrongDialog = $this->userActing->post('/api/messages/send', ['dialogId' => $this->partnerDialog->id, 'text' => $text]);
-        $responseWrongDialog->assertForbidden();
-        $this->assertInstanceOf(AccessDeniedHttpException::class, $responseWrongDialog->exception);
+        $responseWrongDialog->assertNotFound();
+        $responseWrongDialog->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$this->partnerDialog->id}");
     }
 
     public function testDelete(): void
@@ -344,8 +343,8 @@ class MessagesTest extends TestCase
         $anotherUser = User::factory()->create(['deleted_at' => null]);
         /** @var Dialog $dialog */
         $dialog = Dialog::factory()->create([
-            'owner_id' => $anotherUser->id,
-            'partner_id' => $this->partner->id,
+            'owner_id' => $this->user->id,
+            'partner_id' => $anotherUser->id,
             'deleted_at' => null,
         ]);
 
@@ -354,7 +353,7 @@ class MessagesTest extends TestCase
          */
         $message = Message::factory()->create([
             'dialog_id' => $dialog->id,
-            'owner_id' => $anotherUser->id,
+            'owner_id' => $this->user->id,
             'deleted_at' => null,
         ]);
         $twoDialogsIds = [$this->message->id, $message->id];
@@ -363,8 +362,8 @@ class MessagesTest extends TestCase
         $this->assertInstanceOf(BadRequestHttpException::class, $twoDialogsIdsResponse->exception);
 
         $wrongDialogResponse = $this->userActing->post('/api/messages/delete', ['ids' => [$this->partnerMessage->id]]);
-        $wrongDialogResponse->assertForbidden();
-        $this->assertInstanceOf(AccessDeniedHttpException::class, $wrongDialogResponse->exception);
+        $wrongDialogResponse->assertNotFound();
+        $wrongDialogResponse->assertJsonPath('message', 'Found no dialogs for presented messages');
 
         $message->forceDelete();
         $dialog->forceDelete();

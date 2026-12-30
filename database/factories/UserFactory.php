@@ -7,7 +7,6 @@ namespace Database\Factories;
 use App\Helpers\User\Avatar;
 use App\Models\User;
 use App\Utils\Faker\Provider\PicsumImage;
-use App\Utils\Randomize;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -20,10 +19,9 @@ class UserFactory extends Factory
 
     public function definition(): array
     {
-        $randomize = new Randomize();
         $createdAt = $this->faker->dateTimeBetween('-5 years');
         $updatedAt = $this->faker->dateTimeBetween($createdAt);
-        $deletedAt = $randomize->randWithProbability(0.1) ? $this->faker->dateTimeBetween($updatedAt) : null;
+        $deletedAt = $this->faker->boolean(10) ? $this->faker->dateTimeBetween($updatedAt) : null;
 
         return [
             'first_name' => $this->faker->firstName,

@@ -6,7 +6,6 @@ namespace Database\Factories;
 
 use App\Models\Dialog;
 use App\Models\User;
-use App\Utils\Randomize;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,7 +17,6 @@ class DialogFactory extends Factory
 
     public function definition(): array
     {
-        $randomize = new Randomize();
         $users = User::withTrashed()->limit(50)->pluck('id')->toArray();
         $usersCount = \count($users);
         if ($usersCount < 2) {
@@ -38,7 +36,7 @@ class DialogFactory extends Factory
             'partner_dialog_id' => null,
             'created_at' => $createdAt,
             'updated_at' => $this->faker->dateTimeBetween($createdAt),
-            'deleted_at' => $randomize->randWithProbability(0.1) ? $this->faker->dateTimeBetween($createdAt) : null,
+            'deleted_at' => $this->faker->boolean(10) ? $this->faker->dateTimeBetween($createdAt) : null,
         ];
     }
 }

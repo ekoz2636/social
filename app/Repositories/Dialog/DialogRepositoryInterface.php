@@ -14,9 +14,9 @@ interface DialogRepositoryInterface
      */
     public function chunk(int $ownerId, int $offset = 0): Collection;
 
-    public function delete(int $id): void;
+    public function delete(int $id, int $ownerId): void;
 
-    public function restore(int $id): Dialog;
+    public function restore(int $id, int $ownerId): Dialog;
 
     public function create(int $ownerId, int $partnerId, ?int $partnerDialogId): Dialog;
 

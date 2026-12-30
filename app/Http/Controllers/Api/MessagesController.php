@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class MessagesController extends BaseApiController
 {
@@ -80,6 +82,10 @@ class MessagesController extends BaseApiController
         ]);
     }
 
+    /**
+     * @throws NotFoundHttpException   for OpenAPI: Scramble does not see what the transaction closure throws
+     * @throws BadRequestHttpException for OpenAPI, for the same reason
+     */
     public function delete(DeleteRequest $request): EmptyResource
     {
         DB::transaction(function () use ($request) {

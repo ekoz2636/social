@@ -108,7 +108,7 @@ class QueueMessagesTest extends TestCase
     public function testDeleteWritesAndPublishesOneMessage(): void
     {
         $message = $this->createMessage();
-        $this->app->make(MessageIndex::class)->add([$message]);
+        $this->app->make(MessageIndex::class)->add([$message->id]);
 
         $this->post('/api/messages/delete', ['ids' => [$message->id]])->assertOk();
 
@@ -464,13 +464,13 @@ class QueueMessagesTest extends TestCase
         $newer = $repository->claim($id, 5);
         $this->assertNotNull($newer);
 
-        $repository->markSuccess($late);
-        $repository->markAttempted($late, 'Late', Carbon::now());
-        $repository->markFailed($late, 'Late');
+        $repository->markSuccess($late->id, $late->attempts);
+        $repository->markAttempted($late->id, $late->attempts, 'Late', Carbon::now());
+        $repository->markFailed($late->id, $late->attempts, 'Late');
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::IN_PROGRESS, 2]], $this->rows());
         $this->assertNull($this->first()->last_error);
 
-        $repository->markSuccess($newer);
+        $repository->markSuccess($newer->id, $newer->attempts);
         $this->assertSame([[self::DELETE_QUEUE, QueueMessage::SUCCESS, 2]], $this->rows());
     }
 

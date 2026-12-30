@@ -34,14 +34,14 @@ interface QueueMessageRepositoryInterface
      */
     public function claim(int $id, int $leaseMinutes): ?QueueMessage;
 
-    public function markSuccess(QueueMessage $queueMessage): void;
+    public function markSuccess(int $id, int $attempts): void;
 
-    public function markAttempted(QueueMessage $queueMessage, string $error, Carbon $availableAt): void;
+    public function markAttempted(int $id, int $attempts, string $error, Carbon $availableAt): void;
 
     /**
      * @return bool false if another process has already finished the message or taken it again
      */
-    public function markFailed(QueueMessage $queueMessage, string $error): bool;
+    public function markFailed(int $id, int $attempts, string $error): bool;
 
     /**
      * @return int number of the messages that will be published again

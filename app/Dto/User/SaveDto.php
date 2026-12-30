@@ -72,15 +72,7 @@ class SaveDto
 
     public function getDateOfBirth(): ?string
     {
-        if (
-            isset($this->dayOfBirth, $this->monthOfBirth, $this->yearOfBirth)
-
-
-        ) {
-            return DateOfBirth::getDateFormatted($this->dayOfBirth, $this->monthOfBirth, $this->yearOfBirth);
-        }
-
-        return null;
+        return DateOfBirth::getDateFormatted($this->dayOfBirth, $this->monthOfBirth, $this->yearOfBirth);
     }
 
     public function getAvatar(): ?UploadedFile

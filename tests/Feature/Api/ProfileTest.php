@@ -96,6 +96,7 @@ class ProfileTest extends TestCase
         $response = $this->post('/api/profile/delete')->assertOk()->assertJsonPath('data.avatar', '/images/deleted.png');
         $this->assertNotNull($response->json('data.deletedAt'));
         $this->assertSoftDeleted($this->user);
+        $this->actingAs($this->user->refresh());
 
         $this->get('/api/dialogs/chunk')->assertForbidden()->assertJsonPath('code', 'account_deleted');
         $this->get("/api/profiles/{$this->other->id}")->assertForbidden();
@@ -107,6 +108,7 @@ class ProfileTest extends TestCase
             ->assertJsonPath('data.deletedAt', null)
             ->assertJsonPath('data.avatar', $this->user->avatar);
         $this->assertNotSoftDeleted($this->user);
+        $this->actingAs($this->user->refresh());
         $this->get('/api/dialogs/chunk')->assertOk();
     }
 

@@ -29,10 +29,9 @@ class CreateIndex extends Command
     {
         $messageIndex->recreate();
 
-        // deleted messages would take places in the pages of the search
         Message::query()
-            ->select(MessageIndex::COLUMNS)
-            ->chunkById(1000, static fn(Collection $messages) => $messageIndex->add($messages));
+            ->select('id')
+            ->chunkById(1000, static fn(Collection $messages) => $messageIndex->add($messages->modelKeys()));
 
         $messageIndex->refresh();
 

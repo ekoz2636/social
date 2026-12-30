@@ -11,11 +11,11 @@ use App\Http\Resources\EmptyResource;
 use App\Http\Resources\User as UserResource;
 use App\Models\Dialog;
 use App\Repositories\Dialog\DialogRepositoryInterface;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class DialogsController extends BaseApiController
 {
@@ -38,42 +38,35 @@ class DialogsController extends BaseApiController
         ]);
     }
 
+    /**
+     * @throws ModelNotFoundException for OpenAPI: Scramble does not see it behind with() and where()
+     */
     public function show(int $id): JsonResource
     {
-        $dialog = Dialog::query()->findOrFail($id);
-        if ($dialog->owner_id !== $this->currentUser()->id) {
-            throw new AccessDeniedHttpException('You are not allowed to view this dialog');
-        }
-
-        $dialog->load(['partner' => fn(Relation $query) => $query->withoutGlobalScope(SoftDeletingScope::class)]);
+        $dialog = Dialog::query()
+            ->with(['partner' => fn(Relation $query) => $query->withoutGlobalScope(SoftDeletingScope::class)])
+            ->where('owner_id', $this->currentUser()->id)
+            ->findOrFail($id);
 
         return new DialogDetails($dialog);
     }
 
+    /**
+     * @throws ModelNotFoundException for OpenAPI: Scramble does not see what the repository throws
+     */
     public function delete(DialogIdRequest $request): JsonResource
     {
-        $dialogId = $request->getId();
-        $ownerId = Dialog::query()->select('owner_id')->where('id', $dialogId)->value('owner_id');
-        $user = $this->currentUser();
-        if ($user->id !== $ownerId) {
-            throw new AccessDeniedHttpException('You are not allowed to delete this dialog');
-        }
-
-        $this->dialogRepository->delete($dialogId);
+        $this->dialogRepository->delete($request->getId(), $this->currentUser()->id);
 
         return new EmptyResource($request);
     }
 
+    /**
+     * @throws ModelNotFoundException for OpenAPI: Scramble does not see what the repository throws
+     */
     public function restore(DialogIdRequest $request): JsonResource
     {
-        $dialogId = $request->getId();
-        $ownerId = Dialog::withTrashed()->select('owner_id')->where('id', $dialogId)->value('owner_id');
-        $user = $this->currentUser();
-        if ($user->id !== $ownerId) {
-            throw new AccessDeniedHttpException('You are not allowed to restore this dialog');
-        }
-
-        $this->dialogRepository->restore($dialogId);
+        $this->dialogRepository->restore($request->getId(), $this->currentUser()->id);
 
         return new EmptyResource($request);
     }

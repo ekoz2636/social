@@ -6,7 +6,6 @@ namespace Database\Seeders;
 
 use App\Models\Dialog;
 use App\Models\User;
-use App\Utils\Randomize;
 use Faker\Generator as Faker;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +24,6 @@ class DialogsTableSeeder extends Seeder
         $usersCount = \count($usersIds);
 
         foreach ($usersIds as $userId) {
-            // randomize
             $dialogsCount = mt_rand(1, $usersCount - 1);
             $partnerIds = $usersIds;
 
@@ -35,16 +33,13 @@ class DialogsTableSeeder extends Seeder
             }
             $partnerIds = array_diff_key($partnerIds, array_flip($keysRemove));
 
-            // add partners to current user
             $usersPartners[$userId] = $partnerIds;
 
-            // add current user to partners
             foreach ($partnerIds as $partnerId) {
                 $usersPartners[$partnerId][] = $userId;
             }
         }
 
-        // get unique partners
         foreach ($usersIds as $userId) {
             $usersPartners[$userId] = array_unique($usersPartners[$userId]);
         }
@@ -56,9 +51,7 @@ class DialogsTableSeeder extends Seeder
     {
         $usersPartners = $this->getUsersPartners();
         $usersCount = \count($usersPartners);
-        $randomize = new Randomize();
 
-        // create dialogs for each user and his partners
         $i = 0;
         foreach ($usersPartners as $userId => $userPartners) {
             $i++;
@@ -66,8 +59,8 @@ class DialogsTableSeeder extends Seeder
                 $createdAt = $faker->dateTimeBetween('-5 years');
                 $updatedAt = $faker->dateTimeBetween($createdAt);
                 $updatedPartnerAt = $faker->dateTimeBetween($createdAt);
-                $deletedAt = $randomize->randWithProbability(0.1) ? $faker->dateTimeBetween($createdAt) : null;
-                $deletedPartnerAt = $randomize->randWithProbability(0.1) ? $faker->dateTimeBetween($createdAt) : null;
+                $deletedAt = $faker->boolean(10) ? $faker->dateTimeBetween($createdAt) : null;
+                $deletedPartnerAt = $faker->boolean(10) ? $faker->dateTimeBetween($createdAt) : null;
 
                 $dialogExists = Dialog::withTrashed()->where([
                     'owner_id' => $userId,

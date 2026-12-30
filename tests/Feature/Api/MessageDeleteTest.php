@@ -83,6 +83,19 @@ class MessageDeleteTest extends TestCase
         $this->assertSame([$partnerCopy->id], $this->search($this->partnerDialog));
     }
 
+    public function testForeignMessageIsSkippedNextToOwn(): void
+    {
+        $foreign = $this->createMessage($this->partnerDialog);
+        $this->addToIndex($this->message, $foreign);
+
+        $this->post(self::URL, ['ids' => [$this->message->id, $foreign->id]])->assertOk();
+
+        $this->assertSoftDeleted($this->message);
+        $this->assertNotSoftDeleted($foreign);
+        $this->assertSame([], $this->search($this->dialog));
+        $this->assertSame([$foreign->id], $this->search($this->partnerDialog));
+    }
+
     public function testForeignDeletedMessageKeepsItsDeletedAt(): void
     {
         $foreign = $this->createMessage($this->partnerDialog, self::DELETED_AT);
@@ -105,8 +118,9 @@ class MessageDeleteTest extends TestCase
 
     public function testForeignDeletedMessageStaysInTheIndex(): void
     {
-        $foreign = $this->createMessage($this->partnerDialog, self::DELETED_AT);
+        $foreign = $this->createMessage($this->partnerDialog);
         $this->addToIndex($foreign);
+        $foreign->delete();
 
         $this->post(self::URL, ['ids' => [$this->message->id, $foreign->id]])->assertOk();
 
@@ -134,9 +148,10 @@ class MessageDeleteTest extends TestCase
         $foreign = $this->createMessage($this->partnerDialog);
         $this->partnerDialog->delete();
 
-        $response = $this->post(self::URL, ['ids' => [$foreign->id]])->assertForbidden();
+        $this->post(self::URL, ['ids' => [$foreign->id]])
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Found no dialogs for presented messages');
 
-        $this->assertSame('You are not allowed to delete these messages', $response->json('message'));
         $this->assertNotSoftDeleted($foreign);
     }
 
@@ -144,7 +159,9 @@ class MessageDeleteTest extends TestCase
     {
         $foreign = $this->createMessage($this->partnerDialog);
 
-        $this->post(self::URL, ['ids' => [$foreign->id]])->assertForbidden()->assertJsonStructure(['message']);
+        $this->post(self::URL, ['ids' => [$foreign->id]])
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Found no dialogs for presented messages');
 
         $this->assertNotSoftDeleted($foreign);
     }
@@ -162,9 +179,10 @@ class MessageDeleteTest extends TestCase
             'deleted_at' => null,
         ]);
 
-        $response = $this->post(self::URL, ['ids' => [$stray->id]])->assertForbidden();
+        $this->post(self::URL, ['ids' => [$stray->id]])
+            ->assertNotFound()
+            ->assertJsonPath('message', "No query results for model [App\\Models\\Dialog] {$this->partnerDialog->id}");
 
-        $this->assertSame('You are not allowed to delete these messages', $response->json('message'));
         $this->assertNotSoftDeleted($stray);
         $this->assertSame(self::DELETED_AT, $this->partnerDialog->refresh()->updated_at->format('Y-m-d H:i:s'));
     }
@@ -225,8 +243,9 @@ class MessageDeleteTest extends TestCase
 
     private function addToIndex(Message ...$messages): void
     {
-        $this->app->make(MessageIndex::class)->add($messages);
-        \array_push($this->indexedIds, ...\array_map(static fn(Message $message): int => $message->id, $messages));
+        $ids = \array_values(\array_map(static fn(Message $message): int => $message->id, $messages));
+        $this->app->make(MessageIndex::class)->add($ids);
+        \array_push($this->indexedIds, ...$ids);
     }
 
     /**

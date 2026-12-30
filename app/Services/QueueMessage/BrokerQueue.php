@@ -15,8 +15,7 @@ use VladimirYuldashev\LaravelQueueRabbitMQ\Queue\RabbitMQQueue;
 class BrokerQueue
 {
     /**
-     * The confirm mode must be turned on once per channel: the second time the client starts to count messages
-     * from one, the broker does not, and the confirmations no longer match.
+     * Turned on once per channel: a second time the client counts messages from one again, the broker does not.
      */
     private ?AMQPChannel $confirmedChannel = null;
 

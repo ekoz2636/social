@@ -21,7 +21,7 @@ use Tests\TestCase;
  * Two processes cannot be raced here, so a second connection plays the parallel request
  * at the exact statement where the first one used to be vulnerable.
  */
-class MessageSendLockTest extends TestCase
+class DialogLockTest extends TestCase
 {
     private const string SECOND_CONNECTION = 'second';
     private const string LOCK_NOT_AVAILABLE = '55P03';
@@ -164,6 +164,31 @@ class MessageSendLockTest extends TestCase
             fn(BroadcastEvent $job): bool => $job->event instanceof MessageSent
                 && $job->event->broadcastOn()->name === "private-dialog.{$this->dialog->id}.{$partnerDialogId}"
         );
+    }
+
+    /**
+     * A message sent between the delete and the recount of updated_at would lose its updated_at.
+     */
+    public function testDialogIsLockedBeforeMessagesAreDeleted(): void
+    {
+        $message = Message::factory()->create([
+            'dialog_id' => $this->dialog->id,
+            'owner_id' => $this->user->id,
+            'partner_id' => $this->partner->id,
+            'deleted_at' => null,
+        ]);
+        $isLocked = null;
+        DB::connection()->beforeExecuting(function (string $query) use (&$isLocked): void {
+            if (\str_starts_with($query, 'update "messages"')) {
+                $isLocked ??= $this->isLocked($this->dialog->id);
+            }
+        });
+
+        $this->actingAs($this->user)->post('/api/messages/delete', ['ids' => [$message->id]])->assertOk();
+
+        $this->assertTrue($isLocked);
+        $this->assertSoftDeleted($message);
+        $this->assertFalse($this->isLocked($this->dialog->id));
     }
 
     /**
