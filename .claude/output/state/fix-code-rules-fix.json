@@ -25,11 +25,11 @@
     },
     "5": {
       "name": "RED_TEAM_TESTS",
-      "status": "in_progress"
+      "status": "completed"
     },
     "6": {
       "name": "REVIEW",
-      "status": "pending"
+      "status": "in_progress"
     }
   },
   "status": "in_progress",
@@ -54,8 +54,6 @@
     "confirmation_timeout_test": "user: keep testConfirmationTimeoutIsNotSuccess, except in tests.no-trivial"
   },
   "next": [
-    "bring back the log privacy check in QueueMessagesTest",
-    "repeat RED_TEAM_TESTS (retry 1)",
     "REVIEW",
     "delete the auto-memory rules-fix-in-progress"
   ],
