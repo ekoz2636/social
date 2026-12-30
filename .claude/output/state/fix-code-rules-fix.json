@@ -6,12 +6,31 @@
   "branch": "rules-fix",
   "worktree": ".worktrees/rules-fix",
   "phases": {
-    "1": {"name": "DIAGNOSIS", "status": "completed"},
-    "2": {"name": "RED_TEAM_PLAN", "status": "in_progress", "retries": 1},
-    "3": {"name": "FIX", "status": "pending"},
-    "4": {"name": "TESTS", "status": "pending"},
-    "5": {"name": "RED_TEAM_TESTS", "status": "pending"},
-    "6": {"name": "REVIEW", "status": "pending"}
+    "1": {
+      "name": "DIAGNOSIS",
+      "status": "completed"
+    },
+    "2": {
+      "name": "RED_TEAM_PLAN",
+      "status": "completed",
+      "retries": 1
+    },
+    "3": {
+      "name": "FIX",
+      "status": "in_progress"
+    },
+    "4": {
+      "name": "TESTS",
+      "status": "pending"
+    },
+    "5": {
+      "name": "RED_TEAM_TESTS",
+      "status": "pending"
+    },
+    "6": {
+      "name": "REVIEW",
+      "status": "pending"
+    }
   },
   "status": "in_progress",
   "artifacts": {
@@ -28,13 +47,11 @@
     "private_methods": "user: narrow the rule, a private method that names a step is allowed; done, commit 01d3455",
     "messages_search": "user: keep 200 with an empty list for another user's and a missing dialog; add an except to data.foreign-is-404",
     "schedule_tests": "user: keep testSchedule and testScheduleDoesNotDependOnTheCache; add an except to tests.no-trivial (a setting whose failure is silent and loses data or stops background work)",
-    "s3_avatars": "user: do not merge s3-avatars into master, start rules-fix without it"
+    "s3_avatars": "user: do not merge s3-avatars into master, start rules-fix without it",
+    "plan": "user: confirmed on 2026-12-30 after the repeated attack, verdict PASS"
   },
   "next": [
-    "write the answers on messages/search and the schedule tests into both plans and into the except clauses of the rules",
-    "repeat the red-team attack on both corrected plans: the previous verdict is BLOCK, the corrections are not checked yet",
-    "show the plan to the user for confirmation, no code before that",
-    "then FIX: the lead passes app/ and database/factories by the app plan, tests/ by the tests plan"
+    "FIX by rules-fix-app.md (groups 1, 3, 4 and 2, 5, 6 in parallel), then the steps of rules-fix-tests.md, then group 7 (openapi and documents)"
   ],
   "open": [
     "../social-frontend: e2e/auth.spec.ts:76 expects Access denied for another user's dialog, and make api-sync is needed; who does it and when is not decided",
