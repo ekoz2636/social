@@ -21,11 +21,11 @@
     },
     "4": {
       "name": "TESTS",
-      "status": "in_progress"
+      "status": "completed"
     },
     "5": {
       "name": "RED_TEAM_TESTS",
-      "status": "pending"
+      "status": "in_progress"
     },
     "6": {
       "name": "REVIEW",
@@ -52,9 +52,8 @@
     "openapi_status": "user: the status field of successful responses in the schema is accepted"
   },
   "next": [
-    "steps 3-7 of rules-fix-tests.md",
-    "group 7 of rules-fix-app.md: documents (openapi is done)",
     "RED_TEAM_TESTS, REVIEW",
+    "ask the user about the privacy check of the \"Queue message has failed\" log",
     "delete the auto-memory rules-fix-in-progress"
   ],
   "open": [
