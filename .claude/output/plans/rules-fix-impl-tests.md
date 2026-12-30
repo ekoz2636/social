@@ -13,7 +13,8 @@
 | Шаг 6, новые кейсы рядом со старыми | `OK (251 tests, 939 assertions)` |
 | После удалений шага 6 и шага 7, дважды | `OK (220 tests, 796 assertions)` |
 | После шагов 3-7 | `OK (220 tests, 797 assertions)` |
-| Последний, после замечаний red-team | `OK (220 tests, 798 assertions)` |
+| После замечаний red-team | `OK (220 tests, 798 assertions)` |
+| Последний, с проверкой лога | `OK (221 tests, 804 assertions)` |
 
 `php-cs-fixer check`, `phpcs`, `phpstan analyse` по проекту: без ошибок. `app/` не менялся. Ошибок в `app/` тесты не нашли.
 
@@ -72,7 +73,7 @@
 - `TimestampsTraitTest`, `DateInterval` -> `null`: такое значение никто не передаёт.
 - `DateOfBirthTest`, `InvalidDateException`: до неё не доходит, раньше срабатывает `checkdate`.
 - `Unit/Events/MessageSentTest::testDialogWithoutPartnerCopyIsRejected`: `throw` в `Events/MessageSent.php` остаётся без теста, ни один запрос к нему не приводит.
-- `QueueMessagesTest`, проверки лога (критерий приёмки). Больше не проверяется, что в лог `Queue message has failed` не попадает тело с текстом личных сообщений (`PublishService::fail()`) и что проигравший процесс не пишет в лог.
+- `QueueMessagesTest`, проверки лога (критерий приёмки). Больше не проверяется, что проигравший процесс не пишет в лог. Проверка на текст личных сообщений возвращена, см. ниже.
 
 ## Замечания red-team (`rules-fix-redteam-tests.md`)
 
@@ -80,7 +81,8 @@
 - **№ 2.** `testDialogWithoutPartnerCopyIsRejected` удалён по плану, проверка в `app/` осталась.
 - **№ 4.** `testUnreadableBodyDoesNotStopTheNextMessage` сравнивает текст `last_error`.
 - **№ 5.** `Api/ProfileTest::testDeletedProfile` делает один запрос и сравнивает точное значение `deletedAt`.
-- **Ждут решения пользователя:** `BrokerQueueTest::testConfirmationTimeoutIsNotSuccess` (№ 3) и проверка лога `Queue message has failed`. Не тронуты.
+- **№ 3, решение пользователя:** `BrokerQueueTest::testConfirmationTimeoutIsNotSuccess` остаётся, `except` добавлен в `tests.no-trivial`.
+- **Лог, решение пользователя:** добавлен `QueueMessagesTest::testLogOfTheFailureHasNoTextOfTheMessage`: запись `Queue message has failed` есть, но в ней нет ни текста личного сообщения, ни тела. Мутация `'body' => $queueMessage->body` в `PublishService::fail()`: тест падает, файл восстановлен, `git diff app/` пуст.
 
 ## Отступления от плана
 
@@ -98,7 +100,7 @@
 | Нет «нет» и «слабо» в таблице эндпоинтов | да, см. ниже |
 | Все регрессионные кейсы на месте | да; часть наборов той же ветки убрана по плану |
 | Нет `if`, выбирающего между наборами | да; `if` остались в обработчиках SQL и событий и во вспомогательном коде |
-| Нет `sleep()` и проверок лога, кроме `LoggerTest` | да |
+| Нет `sleep()` и проверок лога, кроме `LoggerTest` | да, кроме одной проверки приватности по решению пользователя |
 | Чужой и неизвестный объект отвечают одинаково | да: `DialogTest::testWrongDialog` и такие же кейсы остальных эндпоинтов; `messages/search` в обоих случаях отдаёт пустой список, проверен только чужой диалог |
 | `messages/delete` со своим и чужим: 200, чужое цело | да |
 | Тест блокировки падает без `lockForUpdate()` | да, проверено на шаге 2 |
