@@ -37,4 +37,4 @@ PHP, composer and vendor/bin exist only in the docker-compose service `app`: run
 - Sending to a dialog deleted by a concurrent request is not re-checked after the lock is taken (the window existed before too).
 
 ## Last Updated
-2026-12-30 — rules-fix
+2026-12-30 — audit-and-comments
