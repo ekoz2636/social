@@ -26,7 +26,6 @@ rules:
     severity: block
     ask: "Does a new method of a service or repository accept an id instead of a model?"
     rule: Services and repositories accept ids, scalars and DTOs, and load the row themselves with the select they need.
-    except: Existing signatures (UserRepository, QueueMessageRepository, MessageIndex) are not rewritten along the way.
 
   - id: code.request-does-not-transform
     severity: warn

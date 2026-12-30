@@ -41,5 +41,5 @@ Agent(.claude/agents/php-developer.md, subagent_type: "general-purpose"):
 ### Project requirements
 
 - The source of the machine-readable contract is `docs/openapi.json`; Scramble generates it (`make openapi`), it is not edited by hand; `make openapi-check` verifies it is up to date. If the schema is stale, tell the user instead of editing the file in this pipeline.
-- The contract in `.claude/output/contracts/` adds what the schema lacks: 401/403 `account_deleted`, 419, 429, errors from services (400/403/404), cookie session + CSRF, the `message-sent` event on the `dialog.<smaller id>.<larger id>` channel.
+- The contract in `.claude/output/contracts/` adds what the schema lacks: 401/403 `account_deleted`, 419, 429, errors from services (400/404), cookie session + CSRF, the `message-sent` event on the `dialog.<smaller id>.<larger id>` channel.
 - Take behavior from the code, not from assumptions; do not touch `../social-frontend`.

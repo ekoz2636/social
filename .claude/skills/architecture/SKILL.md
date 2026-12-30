@@ -41,7 +41,7 @@ app/
   Events, Broadcasting    MessageSent, DialogChannel
   Rules                   MatchCurrentPassword, NotMatchCurrentPassword
   Console/Commands        Elasticsearch/CreateIndex, E2e/Reset, QueueMessages/{Publish,Requeue}
-  Utils                   Email, Randomize, Logstash/Logger, Faker
+  Utils                   Email, Logstash/Logger, Faker
   Traits                  TimestampsFormat
   Providers
 ```
@@ -68,10 +68,10 @@ nginx → public/index.php → Http\Kernel
 ```
 
 ### Where the logic lives
-- **Services** — scenarios spanning several entities; one public method named with a verb, no interface. `SendService::send(int $userId, int $dialogId, string $text): Message` checks the owner, creates the mirror dialog if it is missing, writes two copies of the message and updates `updated_at` of both dialogs.
+- **Services** — scenarios spanning several entities; one public method named with a verb, no interface. `SendService::send(int $userId, int $dialogId, string $text): Message` takes only the user's own dialog, creates the mirror dialog if it is missing, writes two copies of the message and updates `updated_at` of both dialogs.
 - **Repositories** — queries and writes. `MessageRepository::add()/massDelete()` enqueue the indexing jobs; `UserRepository` also handles avatar files.
-- **Controllers** are thin, but they hold the transactions, enqueuing of the event, the owner check in `DialogsController`, and the application of `Visibility`.
-- **Models** — relations and small behavior: `Dialog::getChannelName()`, `User::isCurrent()`, `User::fillDefaultAttributes()`, `setEmailAttribute()`.
+- **Controllers** are thin, but they hold the transactions, enqueuing of the event, the owner condition in `DialogsController::show`, and the application of `Visibility`.
+- **Models** — relations and small behavior: `Dialog::getChannelName()`, `User::isCurrent()`, `setEmailAttribute()`.
 - **`Visibility`** — privacy: `new Visibility($user)->getUser()` hides fields of another user's profile and **mutates the model in place** — do not save it after the call.
 
 ### Transactions
@@ -168,12 +168,12 @@ A numeric `{id}` is `->where('id', '[0-9]{1,18}')`. Only GET and POST. For a rou
 
 1. Inject repositories only through the interface.
 2. The Elasticsearch client is used only inside `MessageIndex`; search returns ids, and the data is read from PostgreSQL with an `owner_id` check.
-3. Every operation on `Dialog` and `Message` checks `owner_id` manually (`authorize()` is `true` everywhere). In new code another user's object gives 404, the same as a missing one.
+3. Every operation on `Dialog` and `Message` checks `owner_id` manually (`authorize()` is `true` everywhere), as a condition of the query itself. Another user's object gives 404, the same as a missing one.
 4. Send through `SendService`, not `MessageRepository::add()` directly; delete only the owner's copy.
 5. Create and delete messages through `MessageRepository`, otherwise the index will diverge from the database.
 6. Another user's profile goes through `Visibility`; load a deleted partner explicitly (`withTrashed()` / `withoutGlobalScope(SoftDeletingScope::class)`).
 7. The controller opens the transaction; jobs and events are enqueued inside it with `EnqueueService`, not with `dispatch()` or `event()`.
-8. Repositories and `Services\Message` do not accept a `Request`. New methods of services and repositories accept ids, scalars and DTOs, not models.
+8. Services and repositories accept ids, scalars and DTOs, not a `Request` and not models.
 9. A service or repository does not depend on a controller; a repository does not depend on a FormRequest or Resource; a model does not call a service, repository or job.
 
 Where the project has two styles (constructors, direct `Model::query()` or a repository, the user as a parameter or via `Auth::user()`, the two Carbons), follow the neighboring files of the module in new code.
@@ -181,11 +181,9 @@ Where the project has two styles (constructors, direct `Model::query()` or a rep
 ## Anti-patterns and debts (do not copy)
 
 - The repository boundary is not strict: `DialogsController`, `MessagesController`, `ProfileController::show` and, in places, services access models directly.
-- `RegisterService::register(RegisterRequest)` depends on the HTTP layer and bypasses `UserRepository`.
+- `RegisterService` bypasses `UserRepository`.
 - `Auth::user()` in `DeleteService`, `MessageRepository`, `User::isCurrent()` — there will be no user in a job or command.
 - `MessageSent` takes the "last message" of the mirror dialog: with concurrent sends, two events may carry the same one.
-- `searchInDialog()`: the parameter is `$sort` in the interface, `$sortCode` in the implementation; the result is always `orderByDesc('created_at')`.
 - `ProfileController::editSave` changes the avatar file inside the transaction: a rollback will not restore the files.
 - `/broadcasting/auth` does not go through `DenyDeleted`, and `DialogChannel` does not check for a deleted profile.
-- `AbstractResource::errorResponse()` is unused.
 - `docs/react-migration-analysis.md` describes the state before the migration.

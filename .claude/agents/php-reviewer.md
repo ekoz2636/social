@@ -63,7 +63,7 @@ Comprehensive code review (PHP 8.5, Laravel 13). READ-ONLY — does not change c
 - **No code duplication — CHECK via Grep/Glob**: if a new helper/utility/service resembles an existing one → BLOCK with a recommendation to reuse
 
 ### 3. Security
-- `owner_id` check in every operation on `Dialog` and `Message`, including for an array of ids; in new code a foreign object gets 404, not 403
+- `owner_id` check in every operation on `Dialog` and `Message`, including for an array of ids; a foreign object gets 404, not 403
 - Another user's profile — only through `new Visibility($user)->getUser()`; email is masked; the model is not returned directly (`password` is not in `$hidden`)
 - The route is in the correct group: guest with `throttle:auth`, `auth`, `['auth', 'deleted']`; a change is POST (CSRF does not check GET)
 - Every input is validated by a FormRequest; a numeric id in the path is limited by `[0-9]{1,18}`; new password fields are in `TrimStrings::$except`

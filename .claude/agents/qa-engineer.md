@@ -76,10 +76,10 @@ Format: commands for verification. PHP — only via `make …` or `docker-compos
 5. `make e2e-up` and `make e2e-reset` erase the e2e data — only at the user's explicit request; `make e2e-down` removes the stand's container.
 6. Commands that affect working data (`make db-install`, `make project-install`, `db:seed`, `migrate:fresh`, `elasticsearch:createIndex`) — only at the user's explicit request; do not suggest them in smoke instructions.
 7. Mandatory for an endpoint: success, 401 for a guest, foreign object, 404, 422, deleted profile (403 `{"code": "account_deleted"}`).
-8. Foreign object: 403 for `dialogs/{id}`, `dialogs/delete|restore`, `messages/send|delete`; 404 for `messages/chunk`; `messages/search` — 200 with empty `data`.
+8. Foreign object: 404, the same as a missing one; `messages/search` — 200 with empty `data` for both. `messages/delete` with own and foreign ids — 200, only the own ones are deleted.
 9. POST without CSRF — 419 (checked before `auth`); 429 limits: `auth` — 10/min per email + IP, `api` — 300/min; account for them in runs.
 10. Boundary: `offset` (chunk of 20, in search 0..9980), `{id}` in the path `[0-9]{1,18}`, avatar jpeg/png/jpg/gif ≤ 2048 KB, `firstName` 2..255.
-11. `dialogs/delete` and `dialogs/restore` have no validation: without `id` they respond with 403, not 422.
+11. `dialogs/delete` and `dialogs/restore` without `id` respond with 422.
 12. Privacy: `visibility_mode` 0/1/2, deleted profiles, masked `email`.
 13. The dialog and the message are mirrored: check both participants — deletion by one does not change the other's copy.
 14. Indexing is asynchronous in the working environment (`sync` on e2e), a document does not become visible to search immediately.

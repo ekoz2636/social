@@ -56,7 +56,7 @@ user-invocable: false
 - Pagination — `limit(CHUNK_SIZE = 20)->offset($offset)`; order `updated_at DESC, id DESC` (dialogs), `created_at DESC, id DESC` (messages).
 - Bulk and "quiet" updates — `DB::table(new Message()->getTable())` (no events and no automatic `updated_at`).
 - `dialogs.updated_at` is recalculated by `DialogRepository::updateUpdatedAt()`.
-- The controller opens transactions; there are no locks (`lockForUpdate`, `Cache::lock`).
+- The controller opens transactions; `SendService` locks both copies of the dialog in id order, `DeleteService` its own one, both before the rows of `messages`. Keep this order. `Cache::lock` is not used.
 - Raw SQL — only `ALTER SEQUENCE` in `E2e\Reset`.
 - N+1: only explicit `with([...])`; `preventLazyLoading()` is not enabled.
 
@@ -99,7 +99,7 @@ user-invocable: false
 - Config: `config/{database,cache,session}.php`
 - Databases: `default` 0, `cache` 1, `session` 2; sessions last 120 minutes
 - Cache prefix: `CACHE_PREFIX` or `<app_name>_cache`
-- Patterns: **there is no application-level caching** (`Cache::` — only `flush()` in `e2e:reset`); the cache serves rate limits and the `ShouldBeUnique` lock
+- Patterns: **there is no application-level caching** (`Cache::` — only `flush()` in `e2e:reset`); the cache serves rate limits
 
 ## Queue
 
@@ -109,7 +109,7 @@ user-invocable: false
 
 | Job | Queue | Retries |
 |---------|---------|---------|
-| `MessageAddToIndex` (`ShouldBeUnique` by id) | `messageAddToIndex` | `$tries=5`, `$backoff=5` |
+| `MessageAddToIndex` | `messageAddToIndex` | `$tries=5`, `$backoff=5` |
 | `MessagesDeleteFromIndex` | `messagesDeleteFromIndex` | `$tries=5`, `$backoff=5` |
 | `MessageSent` (broadcast) | `default` | the worker's `--tries=3` |
 
@@ -124,7 +124,7 @@ $this->enqueueService->enqueue(new BroadcastEvent(new MessageSent($dialog, $part
 - A job is `success` when RabbitMQ has confirmed it (`BrokerQueue`); on `sync` — when it has been executed. A failure does not reach the client: look at `last_error`.
 - If the broker is unavailable, only the message that ran into it loses an attempt, the rest wait for the next run.
 - A job equal to an unfinished one (same queue and body) is dropped, so do not use it for jobs like "recalculate X".
-- Delivery is at least once: a job must be safe to repeat and to run late. Create it with `new`, a dispatched `ShouldBeUnique` job has a random lock owner and is never equal to another one.
+- Delivery is at least once: a job must be safe to repeat and to run late. `ShouldBeUnique` does not work here: only `dispatch()` takes its lock.
 - Renaming a job class or its properties breaks the messages that are still waiting, and `failed` ones for up to 30 days.
 - `php artisan queueMessages:requeue` returns `failed` messages. `model:prune` deletes finished ones after 30 days; until then `body` contains the text of private messages.
 - Query unfinished messages by exactly `QueueMessage::UNFINISHED`, otherwise the partial index is not used.
@@ -174,7 +174,7 @@ Avatars — `Storage` (default disk), `images/avatars/*`; `users.avatar` holds a
 6. If others can see the field — the `Visibility::getVisibilityRules()` rules and the Resource.
 7. Factories, `E2eSeeder`, `DialogsTableSeeder`/`MessagesTableSeeder`.
 8. A new table whose id is used in channel names — in `Reset::startIdsFromMillion()`.
-9. A field in search: `MessageIndex` (`COLUMNS`, `PROPERTIES`, `add()`, `search()`), the `MessageIndexTest` test, index recreation — with the user's consent.
+9. A field in search: `MessageIndex` (`PROPERTIES`, `add()`, `search()`), the `MessageIndexTest` test, index recreation — with the user's consent.
 10. `make test-db-install`, `make test`.
 11. `make openapi`: Scramble takes column types from the migrated working database; if the migration has not been applied to it, ask for the user's consent.
 12. `make lint`; `docker-compose restart queue reverb` if jobs or models are affected.

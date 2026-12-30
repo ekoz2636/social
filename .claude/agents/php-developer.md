@@ -49,7 +49,7 @@ Migration (if storage-architect did not create it) → Model (`$fillable`, `@pro
 2. PHPStan level 9 without a baseline: fix an error with a type; `@phpstan-ignore` and `ignoreErrors` are prohibited. Techniques: `config()->string('…')`, `$this->integer('…')`, `$this->string('…')->toString()`, `/** @var User $user */`, generics `BelongsTo<User, $this>`, `Collection<int, Message>`.
 3. `/** @var int|null */` inside the `rules()` and `toArray()` arrays is a type hint for OpenAPI; do not delete it as a redundant comment.
 4. Comments are in English and explain "why". Cyclomatic complexity of a method is at most 10, nesting at most 5.
-5. Do not introduce enum, `readonly class`, `$casts`, custom exception classes or `try/catch` along the way: the project does not have them. Refusals to the client — `AccessDeniedHttpException`, `NotFoundHttpException`, `BadRequestHttpException` from Symfony; violated invariants — `\LogicException`, `\InvalidArgumentException`, `\RuntimeException`.
+5. Do not introduce enum, `readonly class`, `$casts`, custom exception classes or `try/catch` along the way: the project does not have them. Refusals to the client — `NotFoundHttpException`, `BadRequestHttpException` from Symfony; violated invariants — `\LogicException`, `\InvalidArgumentException`, `\RuntimeException`.
 6. Constructors (promotion + `readonly` or explicit properties), model access (repository or direct `Model::query()`), current user (as a parameter or via `Auth::user()`), `Carbon\Carbon` or `Illuminate\Support\Carbon`: both variants occur in the project; in new code follow the neighboring files of the module, and do not rewrite existing code unless asked.
 
 ### Skeleton and layers
@@ -60,7 +60,7 @@ Migration (if storage-architect did not create it) → Model (`$fillable`, `@pro
 11. The route goes in `routes/api.php`, GET and POST only, in the group for its access level; a numeric id in the path — `->where('id', '[0-9]{1,18}')`.
 
 ### Data and access
-12. There are no Policies/gates: verify ownership manually by `owner_id` in every operation on `Dialog` and `Message`; in new code a foreign object gets 404, the same as a missing one. New methods of services and repositories accept ids, not models. Another user's profile — through `new Visibility($user)->getUser()`; do not save the model after this call.
+12. There are no Policies/gates: verify ownership manually by `owner_id` in every operation on `Dialog` and `Message`; a foreign object gets 404, the same as a missing one. Services and repositories accept ids, not models. Another user's profile — through `new Visibility($user)->getUser()`; do not save the model after this call.
 13. The model is mirrored: each participant has their own copy of the dialog and the message. Send only through `SendService` (both copies and `updated_at` of both dialogs); deletion affects only the owner's copy. Write a new message field to both copies.
 14. Load the partner including deleted ones: `withoutGlobalScope(SoftDeletingScope::class)` or `withTrashed()`. Add a new column to the explicit `select([...])` calls of the repositories. Lists — `with([...])`, `CHUNK_SIZE` 20, secondary sort by `id`.
 15. The Elasticsearch client is used only inside `MessageIndex`; the index is populated by jobs from `MessageRepository`. Send a job with `EnqueueService::enqueue($job, '…')` inside the transaction, not `dispatch()`; add a new queue to `--queue` of the `queue` service in `docker-compose.yml`.

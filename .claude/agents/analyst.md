@@ -68,7 +68,7 @@ Duplication is a frequent problem. The analyst is the first line of defense.
 3. Authentication is a session in a cookie + CSRF (`GET /api/csrf-cookie`, header `X-XSRF-TOKEN`). There is no Sanctum, no Passport and no tokens; do not propose them without a separate decision.
 4. Methods are only GET (read) and POST (any change). For each endpoint state the access level: guest (`throttle:auth`), `auth`, `auth` + `deleted`.
 5. Errors: 401, 403 (`account_deleted` is the only `code` in the API), 404, 419, 422 (`errors` by field), 429. A wrong login is 422, not 401.
-6. There are no Policies/gates. In the spec, name explicitly where `owner_id` is checked and which code a foreign object gets: 404 in new code; among the existing endpoints 403, 404 and an empty 200 all occur.
+6. There are no Policies/gates. In the spec, name explicitly where `owner_id` is checked and which code a foreign object gets: 404, the same as a missing one; `messages/search` answers an empty 200 to both.
 7. The model is mirrored: each participant has their own copy of `Dialog` and `Message`. For tasks about messages and dialogs, describe the behavior of both copies and the `partner_dialog_id = null` case.
 8. Another user's profile is visible only through `Visibility` (`visibility_mode`, deleted profiles); `email` is always masked. A new user field raises a visibility question.
 9. Lists use `offset` + a chunk of 20, without `meta` or `total`.
