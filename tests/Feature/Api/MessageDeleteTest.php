@@ -222,11 +222,28 @@ class MessageDeleteTest extends TestCase
         $this->assertNotSoftDeleted($this->message);
     }
 
-    public function testNotFound(): void
+    /**
+     * @param \Closure(int): int $id
+     */
+    #[DataProvider('missingIds')]
+    public function testNotFound(\Closure $id): void
     {
-        $this->post(self::URL, ['ids' => [999999999]])
+        $deleted = $this->createMessage($this->dialog, ['deleted_at' => self::DELETED_AT]);
+
+        $this->post(self::URL, ['ids' => [$id($deleted->id)]])
             ->assertNotFound()
             ->assertJsonPath('message', 'Found no dialogs for presented messages');
+    }
+
+    /**
+     * @return array<string, array{\Closure(int): int}>
+     */
+    public static function missingIds(): array
+    {
+        return [
+            'unknown' => [static fn(int $deletedId): int => 999999999],
+            'own and already deleted' => [static fn(int $deletedId): int => $deletedId],
+        ];
     }
 
     /**

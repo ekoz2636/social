@@ -76,8 +76,13 @@ class ProfileTest extends TestCase
     {
         $this->other->delete();
 
-        $this->assertOtherProfile(['dayOfBirth' => null, 'about' => null, 'avatar' => '/images/deleted.png']);
-        $this->assertNotNull($this->get("/api/profiles/{$this->other->id}")->json('data.deletedAt'));
+        $this->assertNotNull($this->other->deleted_at);
+        $this->assertOtherProfile([
+            'dayOfBirth' => null,
+            'about' => null,
+            'avatar' => '/images/deleted.png',
+            'deletedAt' => $this->other->deleted_at->toJSON(),
+        ]);
         $this->assertSame(
             Visibility::VISIBILITY_VISIBLE,
             User::withTrashed()->findOrFail($this->other->id)->visibility_mode,

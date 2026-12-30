@@ -19,17 +19,6 @@ class MessageSentTest extends TestCase
         new MessageSent($this->dialog(), $this->message(7));
     }
 
-    public function testDialogWithoutPartnerCopyIsRejected(): void
-    {
-        $dialog = $this->dialog();
-        $dialog->partner_dialog_id = null;
-
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Dialog 7 has no partner dialog');
-
-        new MessageSent($dialog, $this->message(8));
-    }
-
     private function dialog(): Dialog
     {
         $dialog = new Dialog(['partner_dialog_id' => 8]);

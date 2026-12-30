@@ -536,7 +536,7 @@ class QueueMessagesTest extends TestCase
             [self::DELETE_QUEUE, QueueMessage::ATTEMPTED, 1],
             [self::DELETE_QUEUE, QueueMessage::SUCCESS, 1],
         ], $this->rows());
-        $this->assertNotNull($this->first()->last_error);
+        $this->assertSame('RuntimeException: Body of the message is not a job', $this->first()->last_error);
     }
 
     public function testSchedule(): void
